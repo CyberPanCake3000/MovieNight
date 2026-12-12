@@ -1,0 +1,14 @@
+{
+  "name": "movie-night",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Stop scrolling, start watching. A shared movie watchlist that helps you pick tonight's film and share favorites with your friend groups.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ]
+}
