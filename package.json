@@ -14,6 +14,9 @@
   "scripts": {
     "db:up": "docker compose up -d --wait db",
     "db:down": "docker compose down",
+    "db:migrate": "npm run db:migrate -w @movie-night/api",
+    "db:seed": "npm run db:seed -w @movie-night/api",
+    "db:reset": "docker compose down -v && npm run db:up && npm run db:migrate && npm run db:seed",
     "dev:api": "npm run dev -w @movie-night/api",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint .",

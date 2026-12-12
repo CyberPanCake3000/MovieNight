@@ -1,6 +1,6 @@
 import type { FastifyPluginCallback } from 'fastify';
 import type pg from 'pg';
-import { isDatabaseReachable } from '../db.js';
+import { isDatabaseReachable } from '../db/index.js';
 
 interface HealthRoutesOptions {
   pool: pg.Pool;

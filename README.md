@@ -33,7 +33,7 @@ Requirements: Node.js 22+, Docker.
 ```bash
 cp .env.example .env   # optionally add your TMDB token
 npm install
-npm run db:up          # start PostgreSQL in Docker
+npm run db:reset       # start PostgreSQL in Docker, run migrations, load demo data
 npm run dev:api        # start the API on http://localhost:4000
 ```
 
