@@ -27,7 +27,7 @@ jobs:
       - run: npm run check
 
   database:
-    name: Migrations and seed on a fresh Postgres
+    name: Integration tests, migrations and seed on Postgres
     runs-on: ubuntu-latest
     timeout-minutes: 10
     services:
@@ -53,6 +53,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      - run: npm run test:integration
       - run: npm run db:migrate
       - run: npm run db:seed
       - name: Migrations are in sync with the schema

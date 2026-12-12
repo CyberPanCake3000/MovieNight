@@ -44,7 +44,8 @@ Check it: `curl localhost:4000/health` returns `{"status":"ok","database":"up"}`
 ## Quality checks
 
 ```bash
-npm run check   # typecheck + lint + format check + tests
+npm run check              # typecheck + lint + format check + unit tests
+npm run test:integration   # API tests against a real Postgres (needs npm run db:up)
 ```
 
 ## Status

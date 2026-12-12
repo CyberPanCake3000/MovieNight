@@ -1,7 +1,7 @@
-import { readFile } from 'node:fs/promises';
 import { sql } from 'drizzle-orm';
 import { hashPassword } from '../auth/password.js';
 import { loadConfig } from '../config.js';
+import { localCatalog } from '../movies/catalog.js';
 import { DEFAULT_TAG_LABELS, toTagSlug } from '../tags.js';
 import { createDb, createPool, type Database } from './index.js';
 import {
@@ -15,8 +15,6 @@ import {
   watchItems,
   watchItemTags,
 } from './schema.js';
-
-type NewMovie = typeof movies.$inferInsert;
 
 export const DEMO_PASSWORD = 'movienight-demo';
 
@@ -108,10 +106,6 @@ function must<T>(value: T | undefined, what: string): T {
 }
 
 async function seed(db: Database): Promise<void> {
-  const catalog = JSON.parse(
-    await readFile(new URL('./seed-data/movies.json', import.meta.url), 'utf8'),
-  ) as NewMovie[];
-
   const passwordHash = await hashPassword(DEMO_PASSWORD);
 
   await db.transaction(async (tx) => {
@@ -160,7 +154,10 @@ async function seed(db: Database): Promise<void> {
         ]);
     }
 
-    const insertedMovies = await tx.insert(movies).values(catalog).returning();
+    const insertedMovies = await tx
+      .insert(movies)
+      .values([...localCatalog])
+      .returning();
     const movieId = new Map(insertedMovies.map((m) => [m.tmdbId, m.id]));
 
     const insertedTags = await tx

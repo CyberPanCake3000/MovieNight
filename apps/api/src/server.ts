@@ -1,12 +1,19 @@
 import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
 import { createPool } from './db/index.js';
+import { createMovieProvider } from './movies/provider.js';
 
 const config = loadConfig();
 const pool = createPool(config.DATABASE_URL, (error) => {
   app.log.error({ err: error }, 'Idle database client error');
 });
-const app = await buildApp({ pool, secureCookies: config.NODE_ENV === 'production' });
+const movieProvider = createMovieProvider(config.TMDB_READ_TOKEN);
+const app = await buildApp({
+  pool,
+  movieProvider,
+  secureCookies: config.NODE_ENV === 'production',
+});
+app.log.info(`Movie search source: ${movieProvider.source}`);
 
 const shutdown = async (signal: string): Promise<void> => {
   app.log.info(`${signal} received, shutting down`);

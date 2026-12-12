@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm';
+import { relations, sql } from 'drizzle-orm';
 import {
   check,
   index,
@@ -188,3 +188,35 @@ export const recommendations = pgTable(
     index().on(t.circleId, t.sharedAt.desc()),
   ],
 );
+
+export const usersRelations = relations(users, ({ many }) => ({
+  memberships: many(circleMembers),
+}));
+
+export const circlesRelations = relations(circles, ({ many }) => ({
+  members: many(circleMembers),
+  watchItems: many(watchItems),
+  tags: many(tags),
+}));
+
+export const circleMembersRelations = relations(circleMembers, ({ one }) => ({
+  circle: one(circles, { fields: [circleMembers.circleId], references: [circles.id] }),
+  user: one(users, { fields: [circleMembers.userId], references: [users.id] }),
+}));
+
+export const tagsRelations = relations(tags, ({ one, many }) => ({
+  circle: one(circles, { fields: [tags.circleId], references: [circles.id] }),
+  watchItems: many(watchItemTags),
+}));
+
+export const watchItemsRelations = relations(watchItems, ({ one, many }) => ({
+  circle: one(circles, { fields: [watchItems.circleId], references: [circles.id] }),
+  movie: one(movies, { fields: [watchItems.movieId], references: [movies.id] }),
+  addedBy: one(users, { fields: [watchItems.addedBy], references: [users.id] }),
+  tags: many(watchItemTags),
+}));
+
+export const watchItemTagsRelations = relations(watchItemTags, ({ one }) => ({
+  watchItem: one(watchItems, { fields: [watchItemTags.watchItemId], references: [watchItems.id] }),
+  tag: one(tags, { fields: [watchItemTags.tagId], references: [tags.id] }),
+}));

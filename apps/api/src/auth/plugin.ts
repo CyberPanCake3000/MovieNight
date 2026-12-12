@@ -1,5 +1,6 @@
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Database } from '../db/index.js';
+import { HttpError } from '../errors.js';
 import { findSessionUser, type SessionUser } from './sessions.js';
 
 export const SESSION_COOKIE = 'mn_session';
@@ -19,8 +20,12 @@ export function registerAuth(app: FastifyInstance, db: Database): void {
   });
 }
 
-export async function requireAuth(request: FastifyRequest, reply: FastifyReply): Promise<void> {
-  if (!request.user) {
-    await reply.code(401).send({ error: 'unauthorized' });
-  }
+export function currentUser(request: FastifyRequest): SessionUser {
+  if (!request.user) throw new HttpError(401, 'unauthorized');
+  return request.user;
+}
+
+export function requireAuth(request: FastifyRequest): Promise<void> {
+  currentUser(request);
+  return Promise.resolve();
 }

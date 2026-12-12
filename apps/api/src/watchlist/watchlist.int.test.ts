@@ -1,0 +1,165 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  createCircle,
+  createHarness,
+  createUser,
+  login,
+  resetDatabase,
+  type Harness,
+} from '../test/harness.js';
+
+describe('watchlist', () => {
+  let h: Harness;
+  let circleId: string;
+  let alex: string;
+  let sam: string;
+  let outsider: string;
+
+  beforeAll(async () => {
+    h = await createHarness();
+  });
+  afterAll(async () => {
+    await h.close();
+  });
+  beforeEach(async () => {
+    await resetDatabase(h.db);
+    const alexUser = await createUser(h.db, 'Alex');
+    const samUser = await createUser(h.db, 'Sam');
+    await createUser(h.db, 'Leo');
+    circleId = await createCircle(h.db, 'Movie nights', alexUser.id, [samUser.id]);
+    alex = await login(h.app, 'alex@example.test');
+    sam = await login(h.app, 'sam@example.test');
+    outsider = await login(h.app, 'leo@example.test');
+  });
+
+  const add = (cookie: string, payload: object) =>
+    h.app.inject({
+      method: 'POST',
+      url: `/circles/${circleId}/watchlist`,
+      headers: { cookie },
+      payload,
+    });
+
+  const list = (cookie: string, query = '') =>
+    h.app.inject({
+      method: 'GET',
+      url: `/circles/${circleId}/watchlist${query}`,
+      headers: { cookie },
+    });
+
+  it('requires a session', async () => {
+    const response = await h.app.inject({ method: 'GET', url: `/circles/${circleId}/watchlist` });
+    expect(response.statusCode).toBe(401);
+  });
+
+  it('adds a movie with default and custom tags, visible to every member', async () => {
+    const response = await add(alex, {
+      tmdbId: 1001,
+      tags: ['cozy', 'Big screen', 'big  SCREEN'],
+      note: 'Friday?',
+    });
+
+    expect(response.statusCode).toBe(201);
+    expect(response.json()).toMatchObject({
+      status: 'to_watch',
+      note: 'Friday?',
+      addedBy: { name: 'Alex' },
+      movie: { tmdbId: 1001, title: 'Night Shift', runtimeMin: 101 },
+      tags: [
+        { slug: 'big-screen', label: 'Big screen', custom: true },
+        { slug: 'cozy', label: 'Cozy', custom: false },
+      ],
+    });
+
+    const samView = await list(sam);
+    expect(samView.json()).toHaveLength(1);
+
+    const tags = await h.app.inject({
+      method: 'GET',
+      url: `/circles/${circleId}/tags`,
+      headers: { cookie: sam },
+    });
+    expect(tags.json()).toContainEqual(
+      expect.objectContaining({ slug: 'big-screen', custom: true }),
+    );
+  });
+
+  it('rejects the same movie twice in one circle', async () => {
+    await add(alex, { tmdbId: 1001 });
+    const second = await add(sam, { tmdbId: 1001 });
+
+    expect(second.statusCode).toBe(409);
+    expect(second.json()).toEqual({ error: 'already_in_watchlist' });
+  });
+
+  it('returns 404 for a movie the provider does not know', async () => {
+    const response = await add(alex, { tmdbId: 999999 });
+    expect(response.statusCode).toBe(404);
+  });
+
+  it('validates the request body', async () => {
+    const response = await add(alex, { tmdbId: 'not-a-number' });
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({ error: 'invalid_request' });
+  });
+
+  it('filters by status and tag', async () => {
+    await add(alex, { tmdbId: 1001, tags: ['Dark'] });
+    const sunny = (await add(alex, { tmdbId: 1002, tags: ['Feel-good'] })).json<{ id: string }>();
+    await h.app.inject({
+      method: 'PATCH',
+      url: `/watch-items/${sunny.id}`,
+      headers: { cookie: alex },
+      payload: { status: 'watched' },
+    });
+
+    const toWatch = (await list(alex, '?status=to_watch')).json<{ movie: { title: string } }[]>();
+    expect(toWatch.map((i) => i.movie.title)).toEqual(['Night Shift']);
+
+    const feelGood = (await list(alex, '?tag=feel-good')).json<{ movie: { title: string } }[]>();
+    expect(feelGood.map((i) => i.movie.title)).toEqual(['Sunny Days']);
+  });
+
+  it('marks as watched, then back to watch, and replaces tags', async () => {
+    const item = (await add(alex, { tmdbId: 1001, tags: ['Dark'] })).json<{ id: string }>();
+    const patch = (payload: object) =>
+      h.app.inject({
+        method: 'PATCH',
+        url: `/watch-items/${item.id}`,
+        headers: { cookie: sam },
+        payload,
+      });
+
+    const watched = await patch({ status: 'watched', tags: ['Rewatch'] });
+    expect(watched.json()).toMatchObject({ status: 'watched', tags: [{ slug: 'rewatch' }] });
+    expect(watched.json<{ watchedAt: string | null }>().watchedAt).not.toBeNull();
+
+    const back = await patch({ status: 'to_watch' });
+    expect(back.json()).toMatchObject({ status: 'to_watch', watchedAt: null });
+  });
+
+  it('hides the circle and its items from non-members', async () => {
+    const item = (await add(alex, { tmdbId: 1001 })).json<{ id: string }>();
+
+    expect((await list(outsider)).statusCode).toBe(404);
+    expect((await add(outsider, { tmdbId: 1002 })).statusCode).toBe(404);
+    const remove = await h.app.inject({
+      method: 'DELETE',
+      url: `/watch-items/${item.id}`,
+      headers: { cookie: outsider },
+    });
+    expect(remove.statusCode).toBe(404);
+  });
+
+  it('removes an item', async () => {
+    const item = (await add(alex, { tmdbId: 1001 })).json<{ id: string }>();
+    const remove = await h.app.inject({
+      method: 'DELETE',
+      url: `/watch-items/${item.id}`,
+      headers: { cookie: sam },
+    });
+
+    expect(remove.statusCode).toBe(204);
+    expect((await list(alex)).json()).toEqual([]);
+  });
+});

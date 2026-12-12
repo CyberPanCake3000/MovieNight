@@ -1,10 +1,10 @@
-import type { FastifyPluginCallback } from 'fastify';
 import { sql } from 'drizzle-orm';
+import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { Database } from '../db/index.js';
 import { users } from '../db/schema.js';
 import { hashPassword, verifyPassword } from './password.js';
-import { requireAuth, SESSION_COOKIE } from './plugin.js';
+import { currentUser, requireAuth, SESSION_COOKIE } from './plugin.js';
 import { createSession, deleteSession } from './sessions.js';
 
 interface AuthRoutesOptions {
@@ -14,31 +14,28 @@ interface AuthRoutesOptions {
 }
 
 const loginBody = z.object({
-  email: z.email().trim(),
+  email: z.string().trim().pipe(z.email()),
   password: z.string().min(1),
 });
 
 const timingDummyHash = hashPassword('timing-dummy');
 
-export const authRoutes: FastifyPluginCallback<AuthRoutesOptions> = (
+export const authRoutes: FastifyPluginCallbackZod<AuthRoutesOptions> = (
   app,
   { db, sessionTtlMs, secureCookies },
   done,
 ) => {
-  app.post('/auth/login', async (request, reply) => {
-    const body = loginBody.safeParse(request.body);
-    if (!body.success) {
-      return reply.code(400).send({ error: 'invalid_request' });
-    }
+  app.post('/auth/login', { schema: { body: loginBody } }, async (request, reply) => {
+    const { email, password } = request.body;
 
     const [user] = await db
       .select()
       .from(users)
-      .where(sql`lower(${users.email}) = lower(${body.data.email})`)
+      .where(sql`lower(${users.email}) = lower(${email})`)
       .limit(1);
 
     const passwordOk = await verifyPassword(
-      body.data.password,
+      password,
       user?.passwordHash ?? (await timingDummyHash),
     );
     if (!user || !passwordOk) {
@@ -63,7 +60,7 @@ export const authRoutes: FastifyPluginCallback<AuthRoutesOptions> = (
     return reply.clearCookie(SESSION_COOKIE, { path: '/' }).code(204).send();
   });
 
-  app.get('/auth/me', { preHandler: requireAuth }, (request) => request.user);
+  app.get('/auth/me', { onRequest: requireAuth }, (request) => currentUser(request));
 
   done();
 };
