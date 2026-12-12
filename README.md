@@ -39,6 +39,12 @@ npm run dev:api        # start the API on http://localhost:4000
 
 Check it: `curl localhost:4000/health` returns `{"status":"ok","database":"up"}`.
 
+## Quality checks
+
+```bash
+npm run check   # typecheck + lint + format check + tests
+```
+
 ## Status
 
 🚧 Early setup.

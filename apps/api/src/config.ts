@@ -3,7 +3,7 @@ import { z } from 'zod';
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(4000),
-  DATABASE_URL: z.string().url().default('postgres://movienight:movienight@localhost:5432/movienight'),
+  DATABASE_URL: z.url().default('postgres://movienight:movienight@localhost:5432/movienight'),
   TMDB_READ_TOKEN: z.string().optional(),
 });
 
