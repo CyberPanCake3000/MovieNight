@@ -1,0 +1,14 @@
+.logo {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(3.5rem, 10vw, 8.5rem);
+  line-height: 0.95;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  color: var(--color-blue);
+  -webkit-text-stroke: 3px var(--color-ink);
+  paint-order: stroke fill;
+  text-shadow:
+    6px 6px 0 var(--color-ink),
+    9px 9px 0 var(--color-logo-shadow);
+}

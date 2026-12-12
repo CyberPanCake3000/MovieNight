@@ -37,6 +37,7 @@ cp .env.example .env   # optionally add your TMDB token
 npm install
 npm run db:reset       # start PostgreSQL in Docker, run migrations, load demo data
 npm run dev:api        # start the API on http://localhost:4000
+npm run dev:web        # The web app on http://localhost:5173
 ```
 
 Check it: `curl localhost:4000/health` returns `{"status":"ok","database":"up"}`.
