@@ -1,8 +1,8 @@
 # Movie Night
 
-> Stop scrolling, start watching. A shared movie watchlist that helps you pick tonight's film and share favorites with your friend groups.
+> A shared movie watchlist that helps you pick tonight's film and share favorites with your friend groups.
 
-Built as a technical challenge for Haufe Group.
+Built as a technical challenge for Haufe Group team.
 
 ## The problem
 
@@ -18,7 +18,7 @@ Movies to watch are scattered across sticky notes, a chat with a friend and brow
 
 ## Tech stack
 
-- **Monorepo** with npm workspaces: `apps/api`, `apps/web`, `packages/shared`
+- **Monorepo**
 - **API**: Node.js, TypeScript, Fastify, zod, Drizzle ORM, PostgreSQL
 - **Web**: React, Vite, TypeScript, TanStack Query
 - **Tooling**: ESLint, Prettier, Vitest, Playwright, GitHub Actions
