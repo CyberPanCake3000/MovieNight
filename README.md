@@ -1,5 +1,7 @@
 # Movie Night
 
+[![CI](https://github.com/CyberPanCake3000/MovieNight/actions/workflows/ci.yml/badge.svg)](https://github.com/CyberPanCake3000/MovieNight/actions/workflows/ci.yml)
+
 > A shared movie watchlist that helps you pick tonight's film and share favorites with your friend groups.
 
 Built as a technical challenge for Haufe Group team.
