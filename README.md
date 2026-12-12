@@ -28,8 +28,16 @@ Movies to watch are scattered across sticky notes, a chat with a friend and brow
 
 _Work in progress. A single `docker compose up` will start the whole app._
 
-1. Copy `.env.example` to `.env` and (optionally) add your TMDB token.
-2. Run the app (instructions coming with the first runnable version).
+Requirements: Node.js 22+, Docker.
+
+```bash
+cp .env.example .env   # optionally add your TMDB token
+npm install
+npm run db:up          # start PostgreSQL in Docker
+npm run dev:api        # start the API on http://localhost:4000
+```
+
+Check it: `curl localhost:4000/health` returns `{"status":"ok","database":"up"}`.
 
 ## Status
 

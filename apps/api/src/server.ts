@@ -1,0 +1,21 @@
+import { buildApp } from './app.js';
+import { loadConfig } from './config.js';
+import { createPool } from './db.js';
+
+const config = loadConfig();
+const pool = createPool(config.DATABASE_URL, (error) => {
+  app.log.error({ err: error }, 'Idle database client error');
+});
+const app = await buildApp({ pool });
+
+const shutdown = async (signal: string): Promise<void> => {
+  app.log.info(`${signal} received, shutting down`);
+  await app.close();
+  await pool.end();
+  process.exit(0);
+};
+
+process.on('SIGINT', () => void shutdown('SIGINT'));
+process.on('SIGTERM', () => void shutdown('SIGTERM'));
+
+await app.listen({ port: config.PORT, host: '0.0.0.0' });

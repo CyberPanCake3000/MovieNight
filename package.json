@@ -10,5 +10,11 @@
   "workspaces": [
     "apps/*",
     "packages/*"
-  ]
+  ],
+  "scripts": {
+    "db:up": "docker compose up -d --wait db",
+    "db:down": "docker compose down",
+    "dev:api": "npm run dev -w @movie-night/api",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  }
 }
