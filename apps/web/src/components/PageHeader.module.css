@@ -1,0 +1,15 @@
+.header {
+  padding: var(--space-8);
+  border-bottom: var(--line);
+}
+
+.title {
+  font-size: clamp(2.25rem, 5vw, 3.5rem);
+}
+
+.intro {
+  margin: var(--space-2) 0 0;
+  max-width: 50ch;
+  font-size: var(--text-lg);
+  color: var(--color-muted);
+}

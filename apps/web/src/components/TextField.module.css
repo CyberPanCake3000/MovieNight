@@ -1,0 +1,32 @@
+.field {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.label {
+  font-weight: 700;
+  font-size: var(--text-sm);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.input {
+  padding: var(--space-3) var(--space-4);
+  border: var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--color-card);
+  font-size: var(--text-base);
+}
+
+.input[aria-invalid='true'] {
+  border-width: 3px;
+}
+
+.error {
+  margin: 0;
+  font-weight: 700;
+}
+
+.error::before {
+  content: '! ';
+}

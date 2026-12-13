@@ -1,5 +1,5 @@
 import styles from './Logo.module.css';
 
-export function Logo() {
-  return <p className={styles.logo}>Movie Night</p>;
+export function Logo({ size = 'large' }: { size?: 'large' | 'medium' }) {
+  return <p className={`${styles.logo} ${styles[size]}`}>Movie Night</p>;
 }

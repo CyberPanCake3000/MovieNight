@@ -1,0 +1,62 @@
+import { vi } from 'vitest';
+import type { User } from '../auth/api';
+
+export const alex: User = {
+  id: '00000000-0000-4000-8000-000000000001',
+  email: 'alex@movienight.test',
+  name: 'Alex',
+  avatarColor: '#1d4ed8',
+};
+
+export const PASSWORD = 'movienight-demo';
+
+export interface FakeApi {
+  loggedIn: boolean;
+  serverDown: boolean;
+  requests: { method: string; path: string; body: unknown }[];
+}
+
+function json(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+export function installFakeApi(initial: Partial<FakeApi> = {}): FakeApi {
+  const state: FakeApi = { loggedIn: false, serverDown: false, requests: [], ...initial };
+
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = input instanceof Request ? input.url : input.toString();
+      const path = url.replace(/^\/api/, '');
+      const method = init?.method ?? 'GET';
+      const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
+      state.requests.push({ method, path, body });
+
+      if (state.serverDown) return Promise.resolve(json(503, { error: 'unavailable' }));
+
+      if (method === 'GET' && path === '/auth/me') {
+        return Promise.resolve(
+          state.loggedIn ? json(200, alex) : json(401, { error: 'unauthorized' }),
+        );
+      }
+      if (method === 'POST' && path === '/auth/login') {
+        const { email, password } = body as { email: string; password: string };
+        if (email.toLowerCase() === alex.email && password === PASSWORD) {
+          state.loggedIn = true;
+          return Promise.resolve(json(200, alex));
+        }
+        return Promise.resolve(json(401, { error: 'invalid_credentials' }));
+      }
+      if (method === 'POST' && path === '/auth/logout') {
+        state.loggedIn = false;
+        return Promise.resolve(new Response(null, { status: 204 }));
+      }
+      return Promise.resolve(json(404, { error: 'not_found' }));
+    }),
+  );
+
+  return state;
+}

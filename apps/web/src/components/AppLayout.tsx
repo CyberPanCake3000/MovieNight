@@ -1,11 +1,47 @@
-import { NavLink, Outlet } from 'react-router';
+import { NavLink, Outlet, useNavigate } from 'react-router';
+import { useCurrentUser, useLogout } from '../auth/hooks';
 import styles from './AppLayout.module.css';
-import { Logo } from './Logo';
+import { Button } from './Button';
 
 const NAV_ITEMS = [
-  { to: '/', label: 'Tonight' },
-  { to: '/watchlist', label: 'Watchlist' },
+  { to: '/', label: 'Main' },
+  { to: '/tonight', label: 'Tonight' },
+  { to: '/list', label: 'Movie list' },
+  { to: '/circles', label: 'Your circles' },
 ] as const;
+
+function UserMenu() {
+  const navigate = useNavigate();
+  const { data: user } = useCurrentUser();
+  const logoutMutation = useLogout();
+
+  if (!user) return null;
+
+  return (
+    <div className={styles.user}>
+      <span
+        className={styles.avatar}
+        style={{ backgroundColor: user.avatarColor }}
+        aria-hidden="true"
+      >
+        {user.name.charAt(0)}
+      </span>
+      <span className={styles.userName}>{user.name}</span>
+      <Button
+        variant="secondary"
+        className={styles.logout}
+        disabled={logoutMutation.isPending}
+        onClick={() => {
+          logoutMutation.mutate(undefined, {
+            onSettled: () => void navigate('/login', { replace: true }),
+          });
+        }}
+      >
+        Log out
+      </Button>
+    </div>
+  );
+}
 
 export function AppLayout() {
   return (
@@ -14,20 +50,19 @@ export function AppLayout() {
         Skip to content
       </a>
       <header>
-        <nav className={styles.nav} aria-label="Main">
-          <ul>
-            {NAV_ITEMS.map((item) => (
-              <li key={item.to}>
-                <NavLink to={item.to} end>
-                  {item.label}
-                </NavLink>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <div className={styles.brand}>
-          <Logo />
-          <p className={styles.tagline}>Stop scrolling, start watching.</p>
+        <div className={styles.bar}>
+          <nav aria-label="Primary">
+            <ul className={styles.navList}>
+              {NAV_ITEMS.map((item) => (
+                <li key={item.to}>
+                  <NavLink to={item.to} end>
+                    {item.label}
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          <UserMenu />
         </div>
       </header>
       <main id="main" className={styles.main}>

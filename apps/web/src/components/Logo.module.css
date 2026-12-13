@@ -1,7 +1,6 @@
 .logo {
   margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(3.5rem, 10vw, 8.5rem);
   line-height: 0.95;
   letter-spacing: 0.01em;
   text-transform: uppercase;
@@ -11,4 +10,13 @@
   text-shadow:
     6px 6px 0 var(--color-ink),
     9px 9px 0 var(--color-logo-shadow);
+}
+
+.large {
+  font-size: clamp(3.5rem, 10vw, 8.5rem);
+}
+
+.medium {
+  font-size: clamp(3rem, 8vw, 4.5rem);
+  text-align: center;
 }

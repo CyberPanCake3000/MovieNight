@@ -1,42 +1,69 @@
-import { render, screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
-import { describe, expect, it } from 'vitest';
-import { App } from './App';
-
-function renderAt(path: string) {
-  return render(
-    <MemoryRouter initialEntries={[path]}>
-      <App />
-    </MemoryRouter>,
-  );
-}
+import { beforeEach, describe, expect, it } from 'vitest';
+import { installFakeApi } from './test/fakeApi';
+import { renderApp } from './test/renderApp';
 
 describe('App shell', () => {
-  it('shows the main navigation and marks the current page', () => {
-    renderAt('/watchlist');
-
-    const nav = screen.getByRole('navigation', { name: 'Main' });
-    expect(nav).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Watchlist' })).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByRole('heading', { level: 1, name: 'Watchlist' })).toBeInTheDocument();
+  beforeEach(() => {
+    installFakeApi({ loggedIn: true });
   });
 
-  it('navigates between pages', async () => {
-    renderAt('/watchlist');
+  it('has four pages in the primary navigation', async () => {
+    renderApp('/');
 
-    await userEvent.click(screen.getByRole('link', { name: 'Tonight' }));
-
-    expect(screen.getByRole('heading', { level: 1, name: 'Tonight' })).toBeInTheDocument();
+    const nav = await screen.findByRole('navigation', { name: 'Primary' });
+    expect(
+      within(nav)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(['Main', 'Tonight', 'Movie list', 'Your circles']);
   });
 
-  it('offers a skip link to the main content', () => {
-    renderAt('/');
-    expect(screen.getByRole('link', { name: 'Skip to content' })).toHaveAttribute('href', '#main');
+  it('shows the big Movie Night hero and the feed only on the main page', async () => {
+    renderApp('/');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Movie Night' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Stop scrolling, start watching.')).toBeInTheDocument();
+    for (const section of ['Tonight', 'Fresh in your lists', 'From your circles']) {
+      expect(screen.getByRole('heading', { level: 2, name: section })).toBeInTheDocument();
+    }
   });
 
-  it('shows a friendly page for unknown routes', () => {
-    renderAt('/nope');
-    expect(screen.getByRole('heading', { name: 'Nothing playing here' })).toBeInTheDocument();
+  it.each([
+    ['/tonight', 'Tonight'],
+    ['/list', 'Movie list'],
+    ['/circles', 'Your circles'],
+  ])('renders %s with its own title and no hero', async (path, title) => {
+    renderApp(path);
+
+    expect(await screen.findByRole('heading', { level: 1, name: title })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: title })).toHaveAttribute('aria-current', 'page');
+    expect(screen.queryByText('Stop scrolling, start watching.')).not.toBeInTheDocument();
+  });
+
+  it('links from a feed section to its page', async () => {
+    renderApp('/');
+
+    await userEvent.click(await screen.findByRole('link', { name: /See your circles/ }));
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Your circles' })).toBeInTheDocument();
+  });
+
+  it('offers a skip link to the main content', async () => {
+    renderApp('/');
+    expect(await screen.findByRole('link', { name: 'Skip to content' })).toHaveAttribute(
+      'href',
+      '#main',
+    );
+  });
+
+  it('shows a friendly page for unknown routes', async () => {
+    renderApp('/nope');
+    expect(
+      await screen.findByRole('heading', { name: 'Nothing playing here' }),
+    ).toBeInTheDocument();
   });
 });

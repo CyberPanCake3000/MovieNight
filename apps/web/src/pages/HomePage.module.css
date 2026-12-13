@@ -1,0 +1,41 @@
+.hero {
+  padding: var(--space-8);
+  border-bottom: var(--line);
+}
+
+.tagline {
+  margin: var(--space-3) 0 0;
+  font-family: var(--font-heading);
+  font-size: var(--text-xl);
+  color: var(--color-muted);
+}
+
+.feed {
+  display: grid;
+}
+
+.section {
+  padding: var(--space-8);
+  border-bottom: var(--line);
+}
+
+.section:last-child {
+  border-bottom: none;
+}
+
+.sectionHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.sectionHeader h2 {
+  font-size: var(--text-xl);
+}
+
+.more {
+  font-weight: 700;
+  text-underline-offset: 4px;
+}
