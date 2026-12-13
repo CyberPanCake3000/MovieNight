@@ -29,12 +29,13 @@ function UserMenu() {
       <span className={styles.userName}>{user.name}</span>
       <Button
         variant="secondary"
-        className={styles.logout}
+        className={styles.compactButton}
         disabled={logoutMutation.isPending}
         onClick={() => {
-          logoutMutation.mutate(undefined, {
-            onSettled: () => void navigate('/login', { replace: true }),
-          });
+          void logoutMutation
+            .mutateAsync()
+            .catch(() => undefined)
+            .finally(() => void navigate('/', { replace: true }));
         }}
       >
         Log out
@@ -43,28 +44,38 @@ function UserMenu() {
   );
 }
 
+function PrimaryNav() {
+  return (
+    <nav aria-label="Primary">
+      <ul className={styles.navList}>
+        {NAV_ITEMS.map((item) => (
+          <li key={item.to}>
+            <NavLink to={item.to} end>
+              {item.label}
+            </NavLink>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
 export function AppLayout() {
+  const { data: user, isPending } = useCurrentUser();
+
   return (
     <div className={styles.page}>
       <a className={styles.skipLink} href="#main">
         Skip to content
       </a>
-      <header>
-        <div className={styles.bar}>
-          <nav aria-label="Primary">
-            <ul className={styles.navList}>
-              {NAV_ITEMS.map((item) => (
-                <li key={item.to}>
-                  <NavLink to={item.to} end>
-                    {item.label}
-                  </NavLink>
-                </li>
-              ))}
-            </ul>
-          </nav>
-          <UserMenu />
-        </div>
-      </header>
+      {!isPending && user && (
+        <header>
+          <div className={styles.bar}>
+            <PrimaryNav />
+            <UserMenu />
+          </div>
+        </header>
+      )}
       <main id="main" className={styles.main}>
         <Outlet />
       </main>

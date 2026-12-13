@@ -1,5 +1,5 @@
 import { useState, type SubmitEvent } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { isApiError } from '../api/client';
 import { useCurrentUser, useLogin } from '../auth/hooks';
 import { Button } from '../components/Button';
@@ -61,7 +61,9 @@ export function LoginPage() {
 
   return (
     <div className={styles.page}>
-      <Logo size="medium" />
+      <Link to="/" className={styles.home} aria-label="Movie Night, back to the main page">
+        <Logo size="medium" />
+      </Link>
       <main className={styles.card}>
         <title>Log in · Movie Night</title>
         <h1 className={styles.title}>Log in</h1>

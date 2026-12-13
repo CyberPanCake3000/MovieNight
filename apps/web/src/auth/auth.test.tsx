@@ -57,13 +57,25 @@ describe('authentication', () => {
     expect(api.requests.filter((r) => r.path === '/auth/login')).toHaveLength(0);
   });
 
-  it('logs out and goes back to the login page', async () => {
+  it('logs out and goes back to the public landing page', async () => {
     installFakeApi({ loggedIn: true });
     renderApp('/');
 
     await userEvent.click(await screen.findByRole('button', { name: 'Log out' }));
 
-    expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Loved by our community' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Primary' })).not.toBeInTheDocument();
+  });
+
+  it('lands on the landing page after logging out from a private page', async () => {
+    installFakeApi({ loggedIn: true });
+    renderApp('/list');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Log out' }));
+
+    expect(await screen.findByRole('heading', { name: 'Why Movie Night' })).toBeInTheDocument();
   });
 
   it('tells the user when the server is unreachable', async () => {

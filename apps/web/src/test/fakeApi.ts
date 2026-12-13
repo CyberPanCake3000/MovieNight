@@ -10,6 +10,39 @@ export const alex: User = {
 
 export const PASSWORD = 'movienight-demo';
 
+export const spiritedAwayDetails = {
+  tmdbId: 129,
+  title: 'Spirited Away',
+  releaseYear: 2001,
+  runtimeMin: 125,
+  genres: ['Animation', 'Family', 'Fantasy'],
+  posterPath: null,
+  overview: 'A girl wanders into a world of spirits.',
+  tmdbRating: 8.5,
+  community: { averageRating: 4.7, reviewCount: 3 },
+};
+
+export const favorites = [
+  {
+    tmdbId: 129,
+    title: 'Spirited Away',
+    releaseYear: 2001,
+    genres: ['Animation', 'Family', 'Fantasy'],
+    posterPath: null,
+    averageRating: 4.7,
+    reviewCount: 3,
+  },
+  {
+    tmdbId: 289,
+    title: 'Casablanca',
+    releaseYear: 1943,
+    genres: ['Drama', 'Romance'],
+    posterPath: null,
+    averageRating: 4.5,
+    reviewCount: 1,
+  },
+];
+
 export interface FakeApi {
   loggedIn: boolean;
   serverDown: boolean;
@@ -49,6 +82,15 @@ export function installFakeApi(initial: Partial<FakeApi> = {}): FakeApi {
           return Promise.resolve(json(200, alex));
         }
         return Promise.resolve(json(401, { error: 'invalid_credentials' }));
+      }
+      if (method === 'GET' && path === '/public/movies/289') {
+        return Promise.resolve(json(503, { error: 'unavailable' }));
+      }
+      if (method === 'GET' && path === '/public/movies/129') {
+        return Promise.resolve(json(200, spiritedAwayDetails));
+      }
+      if (method === 'GET' && path.startsWith('/public/favorites')) {
+        return Promise.resolve(json(200, { movies: favorites }));
       }
       if (method === 'POST' && path === '/auth/logout') {
         state.loggedIn = false;

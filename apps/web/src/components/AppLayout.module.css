@@ -19,6 +19,7 @@
 }
 
 .bar {
+  min-height: 3.75rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -74,7 +75,7 @@
   font-weight: 700;
 }
 
-.logout {
+.compactButton {
   padding: var(--space-1) var(--space-4);
   font-size: var(--text-sm);
   box-shadow: none;

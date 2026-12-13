@@ -73,8 +73,8 @@ const demoReviews: {
   user: UserKey;
   tmdbId: number;
   rating: number;
-  comment: string;
-  shareWith: string[];
+  comment?: string;
+  shareWith?: string[];
 }[] = [
   {
     user: 'alex',
@@ -98,6 +98,36 @@ const demoReviews: {
     shareWith: ['school'],
   },
   { user: 'priya', tmdbId: 603, rating: 5, comment: 'Still holds up.', shareWith: ['office'] },
+  { user: 'sam', tmdbId: 157336, rating: 4 },
+  { user: 'priya', tmdbId: 157336, rating: 5 },
+  { user: 'jordan', tmdbId: 157336, rating: 4 },
+  { user: 'sam', tmdbId: 496243, rating: 5 },
+  { user: 'jordan', tmdbId: 496243, rating: 4 },
+  { user: 'jordan', tmdbId: 603, rating: 4 },
+  { user: 'leo', tmdbId: 603, rating: 5 },
+  { user: 'leo', tmdbId: 8363, rating: 5 },
+  { user: 'alex', tmdbId: 8363, rating: 3 },
+  { user: 'sam', tmdbId: 194, rating: 5, comment: 'Paris, but cozier.', shareWith: ['partner'] },
+  { user: 'alex', tmdbId: 194, rating: 4 },
+  {
+    user: 'priya',
+    tmdbId: 129,
+    rating: 5,
+    comment: 'Every frame is a painting.',
+    shareWith: ['office'],
+  },
+  { user: 'sam', tmdbId: 129, rating: 5 },
+  { user: 'leo', tmdbId: 129, rating: 4 },
+  { user: 'alex', tmdbId: 289, rating: 5, comment: 'The classic rewatch.', shareWith: ['partner'] },
+  { user: 'sam', tmdbId: 289, rating: 4 },
+  { user: 'sam', tmdbId: 546554, rating: 4 },
+  { user: 'priya', tmdbId: 546554, rating: 4 },
+  { user: 'jordan', tmdbId: 546554, rating: 3 },
+  { user: 'priya', tmdbId: 329865, rating: 5 },
+  { user: 'alex', tmdbId: 329865, rating: 4 },
+  { user: 'leo', tmdbId: 105, rating: 5, comment: 'Great Scott!', shareWith: ['school'] },
+  { user: 'jordan', tmdbId: 105, rating: 5 },
+  { user: 'alex', tmdbId: 105, rating: 4 },
 ];
 
 function must<T>(value: T | undefined, what: string): T {
@@ -195,10 +225,11 @@ async function seed(db: Database): Promise<void> {
           userId: idOf(r.user),
           movieId: must(movieId.get(r.tmdbId), `movie ${r.tmdbId}`),
           rating: r.rating,
-          comment: r.comment,
+          comment: r.comment ?? null,
         })
         .returning();
       const reviewId = must(review, `review ${r.tmdbId}`).id;
+      if (!r.shareWith?.length) continue;
       await tx
         .insert(recommendations)
         .values(

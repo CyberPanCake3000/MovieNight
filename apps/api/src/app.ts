@@ -8,6 +8,7 @@ import { circleRoutes } from './circles/routes.js';
 import { createDb } from './db/index.js';
 import { registerErrorHandler } from './errors.js';
 import { movieRoutes } from './movies/routes.js';
+import { publicRoutes } from './public/routes.js';
 import type { MovieProvider } from './movies/types.js';
 import { healthRoutes } from './routes/health.js';
 import { watchlistRoutes } from './watchlist/routes.js';
@@ -41,6 +42,7 @@ export async function buildApp({
 
   await app.register(healthRoutes, { pool });
   await app.register(authRoutes, { db, sessionTtlMs, secureCookies });
+  await app.register(publicRoutes, { db });
   await app.register(circleRoutes, { db });
   await app.register(movieRoutes, { provider: movieProvider });
   await app.register(watchlistRoutes, { db, provider: movieProvider });
