@@ -94,7 +94,7 @@ describe('Tonight picker on the main page', () => {
     expect(await screen.findByRole('article', { name: 'Perfect Blue' })).toBeInTheDocument();
     expect(screen.queryByRole('article', { name: 'Arrival' })).not.toBeInTheDocument();
     expect(screen.getAllByRole('article')).toHaveLength(3);
-    expect(screen.getByRole('button', { name: 'Quick view: Perfect Blue' })).toHaveFocus();
+    expect(within(picker).getByRole('button', { name: 'Quick view: Perfect Blue' })).toHaveFocus();
     expect(screen.getByRole('status')).toHaveTextContent(
       'Arrival marked as watched. New pick: Perfect Blue.',
     );

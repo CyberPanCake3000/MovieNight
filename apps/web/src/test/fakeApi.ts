@@ -43,9 +43,35 @@ export const favorites = [
   },
 ];
 
+const me = { id: alex.id, name: 'Alex', avatarColor: '#1d4ed8', role: 'owner' };
+const samMember = { id: 'u-sam', name: 'Sam', avatarColor: '#b91c1c', role: 'member' };
+
+export const people = [
+  { id: 'u-priya', name: 'Priya', email: 'priya@movienight.test', avatarColor: '#7c3aed' },
+  { id: 'u-sam', name: 'Sam', email: 'sam@movienight.test', avatarColor: '#b91c1c' },
+];
+
 export const circles = [
-  { id: 'c-personal', name: 'Just me', kind: 'personal', role: 'owner', memberCount: 1 },
-  { id: 'c-sam', name: 'Movie nights with Sam', kind: 'shared', role: 'owner', memberCount: 2 },
+  {
+    id: 'c-personal',
+    name: 'Just me',
+    kind: 'personal',
+    role: 'owner',
+    memberCount: 1,
+    members: [me],
+    movieCount: 0,
+    watchedCount: 0,
+  },
+  {
+    id: 'c-sam',
+    name: 'Movie nights with Sam',
+    kind: 'shared',
+    role: 'owner',
+    memberCount: 2,
+    members: [me, samMember],
+    movieCount: 3,
+    watchedCount: 1,
+  },
 ];
 
 function watchItem(
@@ -131,8 +157,22 @@ export interface FakeApi {
   serverDown: boolean;
   requests: { method: string; path: string; body: unknown }[];
   watchlists: Record<string, FakeWatchItem[]>;
+  circles: typeof circles;
+  shared: typeof sharedReviews;
   failing: string[];
 }
+
+export const sharedReviews = [
+  {
+    id: 'r-1',
+    rating: 4,
+    comment: 'Cried twice, would cry again.',
+    sharedAt: '2026-12-10T19:00:00.000Z',
+    author: { id: 'u-sam', name: 'Sam', avatarColor: '#b91c1c' },
+    circles: [{ id: 'c-sam', name: 'Movie nights with Sam' }],
+    movie: { tmdbId: 129, title: 'Spirited Away', releaseYear: 2001, posterPath: null },
+  },
+];
 
 function listPage(items: FakeWatchItem[], params: URLSearchParams) {
   const status = params.get('status');
@@ -180,6 +220,8 @@ export function installFakeApi(initial: Partial<FakeApi> = {}): FakeApi {
     serverDown: false,
     requests: [],
     watchlists: structuredClone(watchlists),
+    circles: structuredClone(circles),
+    shared: structuredClone(sharedReviews),
     failing: [],
     ...initial,
   };
@@ -251,8 +293,58 @@ export function installFakeApi(initial: Partial<FakeApi> = {}): FakeApi {
         (state.watchlists[addMatch[1]] ??= []).push(added);
         return Promise.resolve(json(201, added));
       }
+      if (method === 'GET' && path === '/feed') {
+        const fresh = Object.entries(state.watchlists)
+          .flatMap(([circleId, items]) =>
+            items
+              .filter((item) => item.status === 'to_watch')
+              .map((item) => ({
+                ...item,
+                circleName:
+                  state.circles.find((circle) => circle.id === circleId)?.name ?? circleId,
+              })),
+          )
+          .sort((a, b) => b.addedAt.localeCompare(a.addedAt));
+        return Promise.resolve(json(200, { fresh, shared: state.shared }));
+      }
       if (method === 'GET' && path === '/circles') {
-        return Promise.resolve(json(200, circles));
+        return Promise.resolve(json(200, state.circles));
+      }
+      if (method === 'POST' && path === '/circles') {
+        const { name } = body as { name: string };
+        const created = {
+          id: `c-${String(state.circles.length + 1)}`,
+          name,
+          kind: 'shared',
+          role: 'owner',
+          memberCount: 1,
+          members: [me],
+          movieCount: 0,
+          watchedCount: 0,
+        };
+        state.circles.push(created);
+        return Promise.resolve(json(201, created));
+      }
+      const membersMatch = /^\/circles\/([^/]+)\/members(\/me)?$/.exec(route);
+      const memberCircle = state.circles.find((circle) => circle.id === membersMatch?.[1]);
+      if (membersMatch && !memberCircle) {
+        return Promise.resolve(json(404, { error: 'circle_not_found' }));
+      }
+      if (method === 'POST' && memberCircle && !membersMatch?.[2]) {
+        const { email } = body as { email: string };
+        const person = people.find((candidate) => candidate.email === email.toLowerCase());
+        if (!person) return Promise.resolve(json(404, { error: 'user_not_found' }));
+        if (memberCircle.members.some((member) => member.id === person.id)) {
+          return Promise.resolve(json(409, { error: 'already_member' }));
+        }
+        const member = { ...person, role: 'member' };
+        memberCircle.members.push(member);
+        memberCircle.memberCount += 1;
+        return Promise.resolve(json(201, member));
+      }
+      if (method === 'DELETE' && memberCircle && membersMatch?.[2]) {
+        state.circles = state.circles.filter((circle) => circle !== memberCircle);
+        return Promise.resolve(new Response(null, { status: 204 }));
       }
       const picksMatch = /^\/circles\/([^/]+)\/picks$/.exec(route);
       if (method === 'POST' && picksMatch?.[1]) {

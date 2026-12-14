@@ -1,25 +1,7 @@
-import { Link } from 'react-router';
 import { Logo } from '../components/Logo';
-import { Placeholder } from '../components/Placeholder';
+import { HomeFeed } from '../components/HomeFeed';
 import { TonightPicker } from '../components/TonightPicker';
 import styles from './HomePage.module.css';
-
-const FEED_SECTIONS = [
-  {
-    id: 'list',
-    title: 'Fresh in your lists',
-    to: '/list',
-    linkLabel: 'Open movie list',
-    placeholder: 'Movies recently added by you and your friends will appear here.',
-  },
-  {
-    id: 'circles',
-    title: 'From your circles',
-    to: '/circles',
-    linkLabel: 'See your circles',
-    placeholder: 'Movies your friends loved and shared with you will appear here.',
-  },
-] as const;
 
 export function HomePage() {
   return (
@@ -40,21 +22,7 @@ export function HomePage() {
           </div>
           <TonightPicker />
         </section>
-        {FEED_SECTIONS.map((section) => (
-          <section
-            key={section.id}
-            className={styles.section}
-            aria-labelledby={`feed-${section.id}`}
-          >
-            <div className={styles.sectionHeader}>
-              <h2 id={`feed-${section.id}`}>{section.title}</h2>
-              <Link to={section.to} className={styles.more}>
-                {section.linkLabel} <span aria-hidden="true">→</span>
-              </Link>
-            </div>
-            <Placeholder>{section.placeholder}</Placeholder>
-          </section>
-        ))}
+        <HomeFeed />
       </div>
     </>
   );

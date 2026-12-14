@@ -1,5 +1,6 @@
 import {
   keepPreviousData,
+  type QueryClient,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -106,6 +107,13 @@ function withoutItem(data: WatchlistData | undefined, itemId: string) {
   };
 }
 
+function invalidateOverviews(queryClient: QueryClient) {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: ['feed'] }),
+    queryClient.invalidateQueries({ queryKey: ['circles'] }),
+  ]);
+}
+
 export function useSetWatched(circleId: string) {
   const queryClient = useQueryClient();
   const prefix = ['watchlist', circleId];
@@ -135,7 +143,11 @@ export function useSetWatched(circleId: string) {
         updateItem(data, updated.id, updated),
       );
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: prefix }),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: prefix }),
+        invalidateOverviews(queryClient),
+      ]),
   });
 }
 
@@ -168,6 +180,7 @@ export function useRemoveFromWatchlist(circleId: string) {
       Promise.all([
         queryClient.invalidateQueries({ queryKey: ['watchlist', circleId] }),
         queryClient.invalidateQueries({ queryKey: ['movies', 'search', circleId] }),
+        invalidateOverviews(queryClient),
       ]),
   });
 
@@ -197,6 +210,7 @@ export function useAddToWatchlist(circleId: string) {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['watchlist', circleId] }),
         queryClient.invalidateQueries({ queryKey: ['tags', circleId] }),
+        invalidateOverviews(queryClient),
       ]);
     },
   });

@@ -41,7 +41,7 @@ export interface WatchItemDto {
   tags: TagDto[];
 }
 
-const withDetails = {
+export const withDetails = {
   movie: true,
   addedBy: { columns: { id: true, name: true } },
   tags: { with: { tag: true } },
@@ -50,7 +50,7 @@ const withDetails = {
 type Tables = ExtractTablesWithRelations<typeof schema>;
 type WatchItemRow = BuildQueryResult<Tables, Tables['watchItems'], { with: typeof withDetails }>;
 
-function toDto(row: WatchItemRow): WatchItemDto {
+export function toDto(row: WatchItemRow): WatchItemDto {
   const { movie } = row;
   return {
     id: row.id,

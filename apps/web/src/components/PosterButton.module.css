@@ -1,0 +1,50 @@
+.poster {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  padding: 0;
+  overflow: hidden;
+  border: var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--color-mustard);
+  color: var(--color-ink);
+  cursor: pointer;
+}
+
+.poster img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+.initial {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  font-family: var(--font-heading);
+  font-size: var(--text-xl);
+  font-weight: 700;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(30 28 26 / 0.6);
+  color: var(--color-card);
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+
+.poster:hover .overlay,
+.poster:focus-visible .overlay {
+  opacity: 1;
+}
+
+.poster:focus-visible {
+  outline: 3px solid var(--color-highlight);
+  outline-offset: 2px;
+}

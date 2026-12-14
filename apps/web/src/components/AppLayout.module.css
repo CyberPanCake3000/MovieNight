@@ -30,6 +30,7 @@
 
 .navList {
   display: flex;
+  align-items: center;
   gap: var(--space-12);
   list-style: none;
   margin: 0;
@@ -48,6 +49,24 @@
   text-decoration: underline;
   text-decoration-thickness: 3px;
   text-underline-offset: 6px;
+}
+
+.home {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: -0.5rem -0.6rem;
+  border-radius: var(--radius-sm);
+  color: var(--color-ink);
+}
+
+.home svg {
+  transition: transform 150ms ease;
+}
+
+.home:hover svg {
+  transform: translateY(-2px);
 }
 
 .main {
