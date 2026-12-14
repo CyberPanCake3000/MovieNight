@@ -226,3 +226,16 @@
   outline-offset: 2px;
   color: var(--color-ink);
 }
+
+.rated {
+  border-style: solid;
+  border-color: var(--color-ink);
+  background: var(--color-card);
+  color: var(--color-ink);
+  font-weight: 700;
+}
+
+.rated span {
+  color: var(--color-tomato);
+  -webkit-text-stroke: 0.6px var(--color-ink);
+}

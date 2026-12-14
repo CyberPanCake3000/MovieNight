@@ -34,6 +34,7 @@ export interface WatchItem {
     tmdbRating: number | null;
   };
   tags: Tag[];
+  myRating?: number | null;
 }
 
 export const PAGE_SIZE = 30;

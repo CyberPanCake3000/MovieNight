@@ -8,6 +8,7 @@ interface WatchItemRowProps {
   onToggleWatched: (watched: boolean) => void;
   onQuickView: () => void;
   onEditTags: () => void;
+  onShare: () => void;
   onRemove: () => void;
 }
 
@@ -60,11 +61,13 @@ export function WatchItemRow({
   onToggleWatched,
   onQuickView,
   onEditTags,
+  onShare,
   onRemove,
 }: WatchItemRowProps) {
   const { movie } = item;
   const watched = item.status === 'watched';
   const hasTags = item.tags.length > 0;
+  const rated = typeof item.myRating === 'number';
   const src = posterUrl(movie.posterPath, 'w342');
   const meta = [movie.releaseYear, movie.genres.slice(0, 2).join(', ')].filter(Boolean).join(' · ');
 
@@ -108,6 +111,20 @@ export function WatchItemRow({
             <PencilIcon />
             {hasTags ? 'Edit' : 'Add tags'}
           </button>
+          {watched && (
+            <button
+              type="button"
+              className={rated ? `${styles.editTags} ${styles.rated}` : styles.editTags}
+              aria-label={
+                rated
+                  ? `Your review, ${String(item.myRating)} out of 5: ${movie.title}`
+                  : `Rate and share: ${movie.title}`
+              }
+              onClick={onShare}
+            >
+              <span aria-hidden="true">★</span> {rated ? `${String(item.myRating)}/5` : 'Share'}
+            </button>
+          )}
         </div>
       </div>
 

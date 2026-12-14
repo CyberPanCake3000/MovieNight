@@ -90,6 +90,7 @@ function watchItem(
     addedAt,
     watchedAt: status === 'watched' ? '2026-12-05T22:00:00.000Z' : null,
     addedBy: { id: `u-${addedBy}`, name: addedBy },
+    myRating: null as number | null,
     movie: {
       tmdbId: id === 'w-1' ? 129 : 1000 + id.length,
       title,
@@ -159,6 +160,7 @@ export interface FakeApi {
   watchlists: Record<string, FakeWatchItem[]>;
   circles: typeof circles;
   shared: typeof sharedReviews;
+  myReviews: Record<number, { rating: number; comment: string | null; circleIds: string[] }>;
   failing: string[];
 }
 
@@ -222,6 +224,7 @@ export function installFakeApi(initial: Partial<FakeApi> = {}): FakeApi {
     watchlists: structuredClone(watchlists),
     circles: structuredClone(circles),
     shared: structuredClone(sharedReviews),
+    myReviews: {},
     failing: [],
     ...initial,
   };
@@ -280,6 +283,7 @@ export function installFakeApi(initial: Partial<FakeApi> = {}): FakeApi {
           status: 'to_watch',
           note: null,
           addedAt: '2026-12-14T21:00:00.000Z',
+          myRating: null,
           watchedAt: null,
           addedBy: { id: alex.id, name: alex.name },
           movie: { ...movie, runtimeMin: 119 },
@@ -292,6 +296,25 @@ export function installFakeApi(initial: Partial<FakeApi> = {}): FakeApi {
         };
         (state.watchlists[addMatch[1]] ??= []).push(added);
         return Promise.resolve(json(201, added));
+      }
+      const reviewMatch = /^\/reviews\/mine\/(\d+)$/.exec(route);
+      if (reviewMatch?.[1]) {
+        const tmdbId = Number(reviewMatch[1]);
+        if (method === 'PUT') {
+          state.myReviews[tmdbId] = body as FakeApi['myReviews'][number];
+          for (const items of Object.values(state.watchlists)) {
+            for (const item of items) {
+              if (item.movie.tmdbId === tmdbId) {
+                item.myRating = (body as { rating: number }).rating;
+              }
+            }
+          }
+          return Promise.resolve(json(200, body));
+        }
+        const review = state.myReviews[tmdbId];
+        return Promise.resolve(
+          review ? json(200, review) : json(404, { error: 'review_not_found' }),
+        );
       }
       if (method === 'GET' && path === '/feed') {
         const fresh = Object.entries(state.watchlists)

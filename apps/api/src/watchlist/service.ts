@@ -13,7 +13,7 @@ import {
 import { assertCircleMember } from '../circles/access.js';
 import type { Database } from '../db/index.js';
 import type * as schema from '../db/schema.js';
-import { movies, users, watchItems, watchItemTags } from '../db/schema.js';
+import { movies, reviews, users, watchItems, watchItemTags } from '../db/schema.js';
 import { conflict, HttpError, notFound } from '../errors.js';
 import { ensureMovie } from '../movies/service.js';
 import type { MovieProvider } from '../movies/types.js';
@@ -39,6 +39,7 @@ export interface WatchItemDto {
     tmdbRating: number | null;
   };
   tags: TagDto[];
+  myRating?: number | null;
 }
 
 export const withDetails = {
@@ -176,6 +177,19 @@ async function circleSummary(db: Database, circleId: string): Promise<WatchlistP
   return { total: totals?.total ?? 0, watched: totals?.watched ?? 0, addedBy };
 }
 
+async function myRatings(
+  db: Database,
+  userId: string,
+  movieIds: string[],
+): Promise<Map<string, number>> {
+  if (movieIds.length === 0) return new Map();
+  const rows = await db
+    .select({ movieId: reviews.movieId, rating: reviews.rating })
+    .from(reviews)
+    .where(and(eq(reviews.userId, userId), inArray(reviews.movieId, movieIds)));
+  return new Map(rows.map((row) => [row.movieId, row.rating]));
+}
+
 export async function listWatchlist(
   db: Database,
   userId: string,
@@ -205,8 +219,14 @@ export async function listWatchlist(
   const page = hasMore ? rows.slice(0, query.limit) : rows;
   const last = page.at(-1);
 
+  const ratings = await myRatings(
+    db,
+    userId,
+    page.map((row) => row.movieId),
+  );
+
   return {
-    items: page.map(toDto),
+    items: page.map((row) => ({ ...toDto(row), myRating: ratings.get(row.movieId) ?? null })),
     nextCursor: hasMore && last ? encodeCursor(last.id) : null,
     matching: matching?.value ?? 0,
     summary,

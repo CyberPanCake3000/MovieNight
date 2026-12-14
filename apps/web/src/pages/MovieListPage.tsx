@@ -12,6 +12,7 @@ import { AddMovie } from '../components/AddMovie';
 import { Button } from '../components/Button';
 import { CircleTabs } from '../components/CircleTabs';
 import { EditTags } from '../components/EditTags';
+import { ShareReview } from '../components/ShareReview';
 import { Modal } from '../components/Modal';
 import { MovieQuickView } from '../components/MovieQuickView';
 import { PageHeader } from '../components/PageHeader';
@@ -57,6 +58,7 @@ function CircleWatchlist({ circleId, circleName }: { circleId: string; circleNam
   const [announcement, setAnnouncement] = useState('');
   const [adding, setAdding] = useState(false);
   const [editingItem, setEditingItem] = useState<WatchItem | null>(null);
+  const [sharingItem, setSharingItem] = useState<WatchItem | null>(null);
   const remove = useRemoveFromWatchlist(circleId);
   const [removing, setRemoving] = useState<WatchItem | null>(null);
   const [removeError, setRemoveError] = useState('');
@@ -304,6 +306,9 @@ function CircleWatchlist({ circleId, circleName }: { circleId: string; circleNam
                   onEditTags={() => {
                     setEditingItem(item);
                   }}
+                  onShare={() => {
+                    setSharingItem(item);
+                  }}
                   onRemove={() => {
                     startRemoval(item, index);
                   }}
@@ -360,6 +365,29 @@ function CircleWatchlist({ circleId, circleName }: { circleId: string; circleNam
             }}
             onCancel={() => {
               setEditingItem(null);
+            }}
+          />
+        )}
+      </Modal>
+
+      <Modal
+        open={sharingItem !== null}
+        width="small"
+        labelledBy="share-review-title"
+        onClose={() => {
+          setSharingItem(null);
+        }}
+      >
+        {sharingItem && (
+          <ShareReview
+            key={sharingItem.id}
+            tmdbId={sharingItem.movie.tmdbId}
+            title={sharingItem.movie.title}
+            circleId={circleId}
+            titleId="share-review-title"
+            onDone={(message) => {
+              setAnnouncement(message);
+              setSharingItem(null);
             }}
           />
         )}
