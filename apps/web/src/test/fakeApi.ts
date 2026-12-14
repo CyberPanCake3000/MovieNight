@@ -254,6 +254,30 @@ export function installFakeApi(initial: Partial<FakeApi> = {}): FakeApi {
       if (method === 'GET' && path === '/circles') {
         return Promise.resolve(json(200, circles));
       }
+      const picksMatch = /^\/circles\/([^/]+)\/picks$/.exec(route);
+      if (method === 'POST' && picksMatch?.[1]) {
+        const { moods, maxRuntime, exclude } = body as {
+          moods: string[];
+          maxRuntime: number | null;
+          exclude: string[];
+        };
+        const unwatched = (state.watchlists[picksMatch[1]] ?? []).filter(
+          (item) => item.status === 'to_watch',
+        );
+        const fitting = unwatched.filter(
+          (item) => maxRuntime === null || item.movie.runtimeMin <= maxRuntime,
+        );
+        const picks = fitting
+          .filter((item) => !exclude.includes(item.id))
+          .slice(0, 3)
+          .map((item) => ({
+            item,
+            matchedTags: item.tags.filter((tag) => moods.includes(tag.slug)),
+          }));
+        return Promise.resolve(
+          json(200, { picks, unwatched: unwatched.length, fitting: fitting.length }),
+        );
+      }
       const watchlistMatch = /^\/circles\/([^/]+)\/watchlist$/.exec(route);
       if (method === 'GET' && watchlistMatch?.[1]) {
         const items = state.watchlists[watchlistMatch[1]];

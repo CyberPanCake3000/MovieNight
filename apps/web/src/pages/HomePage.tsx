@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 import { Logo } from '../components/Logo';
 import { Placeholder } from '../components/Placeholder';
+import { TonightPicker } from '../components/TonightPicker';
 import styles from './HomePage.module.css';
 
 const FEED_SECTIONS = [
@@ -37,7 +38,7 @@ export function HomePage() {
           <div className={styles.sectionHeader}>
             <h2 id="feed-tonight">Tonight</h2>
           </div>
-          <Placeholder>Pick for me: choose who you are with, the mood and the time.</Placeholder>
+          <TonightPicker />
         </section>
         {FEED_SECTIONS.map((section) => (
           <section
