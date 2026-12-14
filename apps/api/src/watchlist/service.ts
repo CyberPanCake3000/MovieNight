@@ -121,7 +121,7 @@ export function encodeCursor(itemId: string): string {
   return Buffer.from(itemId, 'utf8').toString('base64url');
 }
 
-function decodeCursor(cursor: string): string {
+export function decodeCursor(cursor: string): string {
   const itemId = Buffer.from(cursor, 'base64url').toString('utf8');
   if (!UUID_PATTERN.test(itemId)) throw new HttpError(400, 'invalid_cursor');
   return itemId;

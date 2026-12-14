@@ -90,4 +90,44 @@ describe('my reviews', () => {
     expect((await save(alex, { rating: 6, circleIds: [] })).statusCode).toBe(400);
     expect((await save(alex, { rating: 4, circleIds: [] }, 999999)).statusCode).toBe(404);
   });
+
+  it('lists every review shared with a circle, newest first, page by page', async () => {
+    for (const tmdbId of [1002, 1003]) {
+      await h.app.inject({
+        method: 'POST',
+        url: `/circles/${nights}/watchlist`,
+        headers: { cookie: alex },
+        payload: { tmdbId, tags: [] },
+      });
+    }
+    await save(alex, { rating: 5, comment: 'First', circleIds: [nights] }, 1001);
+    await save(sam, { rating: 3, comment: 'Second', circleIds: [nights] }, 1002);
+    await save(alex, { rating: 4, comment: 'Not here', circleIds: [club] }, 1003);
+
+    const page = (cursor?: string) =>
+      h.app.inject({
+        method: 'GET',
+        url: `/circles/${nights}/reviews?limit=1${cursor ? `&cursor=${cursor}` : ''}`,
+        headers: { cookie: sam },
+      });
+    const first = (await page()).json<{
+      items: { comment: string; author: { name: string } }[];
+      nextCursor: string | null;
+      total: number;
+    }>();
+    expect(first.total).toBe(2);
+    expect(first.items.map((item) => [item.comment, item.author.name])).toEqual([
+      ['Second', 'Sam'],
+    ]);
+    const second = (await page(first.nextCursor ?? '')).json<typeof first>();
+    expect(second.items.map((item) => item.comment)).toEqual(['First']);
+    expect(second.nextCursor).toBeNull();
+
+    const outsider = await h.app.inject({
+      method: 'GET',
+      url: `/circles/${samsOwn}/reviews`,
+      headers: { cookie: alex },
+    });
+    expect(outsider.statusCode).toBe(404);
+  });
 });

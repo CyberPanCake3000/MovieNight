@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { useFeed, type FreshItem, type SharedReview } from '../api/feed';
-import { formatShortDate } from '../lib/dates';
+import { useFeed, type FreshItem } from '../api/feed';
 import { MovieQuickView } from './MovieQuickView';
 import { Placeholder } from './Placeholder';
 import { PosterButton } from './PosterButton';
+import { ReviewCard, ReviewList } from './ReviewCard';
 import styles from './HomeFeed.module.css';
 
 function FreshTile({ item, onQuickView }: { item: FreshItem; onQuickView: () => void }) {
@@ -20,54 +20,6 @@ function FreshTile({ item, onQuickView }: { item: FreshItem; onQuickView: () => 
         {item.addedBy ? `${item.addedBy.name} · ` : ''}
         {item.circleName}
       </p>
-    </li>
-  );
-}
-
-function Stars({ rating }: { rating: number }) {
-  return (
-    <p className={styles.stars}>
-      <span aria-hidden="true">
-        {'★'.repeat(rating)}
-        <span className={styles.starsOff}>{'★'.repeat(5 - rating)}</span>
-      </span>
-      <span className="visually-hidden">{`Rated ${String(rating)} out of 5`}</span>
-    </p>
-  );
-}
-
-function ReviewCard({ review, onQuickView }: { review: SharedReview; onQuickView: () => void }) {
-  const { movie, author } = review;
-  return (
-    <li className={styles.review}>
-      <PosterButton
-        className={styles.reviewPoster}
-        title={movie.title}
-        posterPath={movie.posterPath}
-        onClick={onQuickView}
-      />
-      <div className={styles.reviewBody}>
-        <h3 className={styles.reviewTitle}>
-          {movie.title}
-          {movie.releaseYear && <span className={styles.year}> {movie.releaseYear}</span>}
-        </h3>
-        <Stars rating={review.rating} />
-        {review.comment && <blockquote className={styles.quote}>{review.comment}</blockquote>}
-        <p className={styles.byline}>
-          <span
-            className={styles.avatar}
-            style={{ background: author.avatarColor }}
-            aria-hidden="true"
-          >
-            {author.name.charAt(0)}
-          </span>
-          <span>
-            <strong>{author.name}</strong> shared with{' '}
-            {review.circles.map((circle) => circle.name).join(', ')}
-            <span className={styles.date}> · {formatShortDate(review.sharedAt)}</span>
-          </span>
-        </p>
-      </div>
     </li>
   );
 }
@@ -131,7 +83,7 @@ export function HomeFeed() {
       <Section id="circles" title="From your circles" to="/circles" linkLabel="See your circles">
         {status ??
           (data?.shared.length ? (
-            <ul className={styles.reviews}>
+            <ReviewList>
               {data.shared.map((review) => (
                 <ReviewCard
                   key={review.id}
@@ -141,7 +93,7 @@ export function HomeFeed() {
                   }}
                 />
               ))}
-            </ul>
+            </ReviewList>
           ) : (
             <Placeholder>
               When friends share a movie they loved with your circles, it shows up here.

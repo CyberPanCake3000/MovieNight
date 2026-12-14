@@ -1,0 +1,32 @@
+.form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.dialogTitle {
+  margin: 0;
+  padding-right: var(--space-12);
+  font-size: var(--text-xl);
+}
+
+.dialogIntro {
+  margin: 0;
+  color: var(--color-muted);
+}
+
+.formActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.danger {
+  background: var(--color-tomato);
+  color: var(--color-ink);
+}
+
+.problem {
+  margin: 0;
+  font-weight: 700;
+}

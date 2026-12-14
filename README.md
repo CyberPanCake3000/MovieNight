@@ -35,7 +35,7 @@ The app is designed for someone with poor eyesight using a laptop.
 | Layer   | Choice                                                                          |
 | ------- | ------------------------------------------------------------------------------- |
 | API     | Node.js 22, TypeScript, Fastify 5, zod 4, Drizzle ORM, PostgreSQL 17            |
-| Web     | React 19, Vite, React Router, CSS Modules with design tokens  |
+| Web     | React 19, Vite, React Router, CSS Modules with design tokens                    |
 | Testing | Vitest, Testing Library, API integration tests against a real Postgres          |
 | Tooling | npm workspaces, ESLint (strict type-checked + React Compiler rules), Prettier   |
 | CI      | GitHub Actions: checks, integration tests, migrations, seed, schema drift check |
@@ -89,4 +89,3 @@ apps/
 ```
 
 The browser talks only to our API (through the Vite proxy in development). The API owns all data access and the TMDB token. Each route validates input with zod, checks circle membership and calls a service function. Services return plain DTOs, never database rows.
-

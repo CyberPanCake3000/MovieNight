@@ -74,9 +74,7 @@ function PrimaryNav() {
                 )}
               </NavLink>
             ) : (
-              <NavLink to={item.to} end>
-                {item.label}
-              </NavLink>
+              <NavLink to={item.to}>{item.label}</NavLink>
             )}
           </li>
         ))}

@@ -316,6 +316,25 @@ export function installFakeApi(initial: Partial<FakeApi> = {}): FakeApi {
           review ? json(200, review) : json(404, { error: 'review_not_found' }),
         );
       }
+      const circleReviewsMatch = /^\/circles\/([^/]+)\/reviews$/.exec(route);
+      if (method === 'GET' && circleReviewsMatch?.[1]) {
+        const all = state.shared.filter((review) =>
+          review.circles.some((circle) => circle.id === circleReviewsMatch[1]),
+        );
+        const params = new URLSearchParams(queryString);
+        const limit = Number(params.get('limit') ?? '20');
+        const cursor = params.get('cursor');
+        const start = cursor ? all.findIndex((review) => review.id === cursor) + 1 : 0;
+        const items = all.slice(start, start + limit).map(({ circles: _, ...rest }) => rest);
+        const last = items.at(-1);
+        return Promise.resolve(
+          json(200, {
+            items,
+            nextCursor: start + limit < all.length && last ? last.id : null,
+            total: all.length,
+          }),
+        );
+      }
       if (method === 'GET' && path === '/feed') {
         const fresh = Object.entries(state.watchlists)
           .flatMap(([circleId, items]) =>

@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { apiRequest } from './client';
 import type { WatchItem } from './watchlist';
 
@@ -12,7 +12,7 @@ export interface SharedReview {
   comment: string | null;
   sharedAt: string;
   author: { id: string; name: string; avatarColor: string };
-  circles: { id: string; name: string }[];
+  circles?: { id: string; name: string }[];
   movie: { tmdbId: number; title: string; releaseYear: number | null; posterPath: string | null };
 }
 
@@ -25,5 +25,25 @@ export function useFeed() {
   return useQuery({
     queryKey: ['feed'],
     queryFn: ({ signal }) => apiRequest<Feed>('/feed', { signal }),
+  });
+}
+
+export interface CircleReviewsPage {
+  items: SharedReview[];
+  nextCursor: string | null;
+  total: number;
+}
+
+export function useCircleReviews(circleId: string) {
+  return useInfiniteQuery({
+    queryKey: ['circle-reviews', circleId],
+    queryFn: ({ pageParam, signal }) =>
+      apiRequest<CircleReviewsPage>(
+        `/circles/${circleId}/reviews?limit=20${pageParam ? `&cursor=${pageParam}` : ''}`,
+        { signal },
+      ),
+    initialPageParam: null as string | null,
+    getNextPageParam: (lastPage) => lastPage.nextCursor,
+    enabled: circleId !== '',
   });
 }

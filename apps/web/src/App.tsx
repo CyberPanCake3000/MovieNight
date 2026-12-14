@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router';
 import { useCurrentUser } from './auth/hooks';
 import { RequireAuth, SessionStatus } from './auth/RequireAuth';
 import { AppLayout } from './components/AppLayout';
+import { CirclePage } from './pages/CirclePage';
 import { CirclesPage } from './pages/CirclesPage';
 import { HomePage } from './pages/HomePage';
 import { LandingPage } from './pages/LandingPage';
@@ -25,6 +26,7 @@ export function App() {
           <Route path="tonight" element={<Navigate to="/" replace />} />
           <Route path="list" element={<MovieListPage />} />
           <Route path="circles" element={<CirclesPage />} />
+          <Route path="circles/:circleId" element={<CirclePage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Route>

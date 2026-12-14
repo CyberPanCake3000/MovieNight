@@ -1,18 +1,11 @@
-import { useEffect, useRef, useState, type SubmitEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { isApiError } from '../api/client';
-import {
-  useCircles,
-  useCreateCircle,
-  useInviteToCircle,
-  useLeaveCircle,
-  type Circle,
-} from '../api/circles';
+import { useCircles, type Circle } from '../api/circles';
 import { useCurrentUser } from '../auth/hooks';
 import { Button } from '../components/Button';
 import { Modal } from '../components/Modal';
 import { PageHeader } from '../components/PageHeader';
-import { TextField } from '../components/TextField';
+import { CreateCircleForm, InviteForm, LeaveConfirm } from '../components/CircleForms';
 import styles from './CirclesPage.module.css';
 
 type Dialog =
@@ -44,7 +37,14 @@ function CircleCard({
     <li className={personal ? `${styles.card} ${styles.personal}` : styles.card}>
       <div className={styles.cardHead}>
         <h2 id={`circle-${circle.id}`} className={styles.name} tabIndex={-1}>
-          {circle.name}
+          {personal ? (
+            circle.name
+          ) : (
+            <Link to={`/circles/${circle.id}`} className={styles.nameLink}>
+              {circle.name}
+              <span aria-hidden="true"> →</span>
+            </Link>
+          )}
         </h2>
         {!personal && circle.role === 'owner' && <span className={styles.badge}>Owner</span>}
       </div>
@@ -73,13 +73,15 @@ function CircleCard({
       </p>
 
       <div className={styles.actions}>
-        <Link
-          className={styles.open}
-          to={`/list?circle=${circle.id}`}
-          aria-label={`Open list: ${circle.name}`}
-        >
-          Open list <span aria-hidden="true">→</span>
-        </Link>
+        <span className={styles.links}>
+          <Link
+            className={styles.open}
+            to={`/list?circle=${circle.id}`}
+            aria-label={`Open list: ${circle.name}`}
+          >
+            Open list <span aria-hidden="true">→</span>
+          </Link>
+        </span>
         {!personal && (
           <span className={styles.secondary}>
             <Button
@@ -102,160 +104,6 @@ function CircleCard({
         )}
       </div>
     </li>
-  );
-}
-
-function CreateCircleForm({ onDone }: { onDone: (circle: Circle) => void }) {
-  const [name, setName] = useState('');
-  const [error, setError] = useState<string>();
-  const create = useCreateCircle();
-
-  const submit = (event: SubmitEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const trimmed = name.trim();
-    if (!trimmed) {
-      setError('Give your circle a name.');
-      return;
-    }
-    create.mutate(trimmed, {
-      onSuccess: onDone,
-      onError: () => {
-        setError('We couldn’t create the circle. Please try again.');
-      },
-    });
-  };
-
-  return (
-    <form className={styles.form} onSubmit={submit} noValidate>
-      <h2 id="circle-dialog-title" className={styles.dialogTitle}>
-        New circle
-      </h2>
-      <p className={styles.dialogIntro}>
-        A shared list for the people you watch with: a partner, flatmates, a club.
-      </p>
-      <TextField
-        label="Circle name"
-        value={name}
-        maxLength={60}
-        placeholder="Friday horror club"
-        data-autofocus
-        error={error}
-        onChange={(event) => {
-          setName(event.target.value);
-          setError(undefined);
-        }}
-      />
-      <div className={styles.formActions}>
-        <Button type="submit" disabled={create.isPending}>
-          {create.isPending ? 'Creating…' : 'Create circle'}
-        </Button>
-      </div>
-    </form>
-  );
-}
-
-function InviteForm({ circle, onDone }: { circle: Circle; onDone: (name: string) => void }) {
-  const [email, setEmail] = useState('');
-  const [error, setError] = useState<string>();
-  const invite = useInviteToCircle();
-
-  const submit = (event: SubmitEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const trimmed = email.trim();
-    if (!/^\S+@\S+\.\S+$/.test(trimmed)) {
-      setError('Enter an email address, like sam@example.com.');
-      return;
-    }
-    invite.mutate(
-      { circleId: circle.id, email: trimmed },
-      {
-        onSuccess: (member) => {
-          onDone(member.name);
-        },
-        onError: (failure) => {
-          setError(
-            isApiError(failure, 404)
-              ? 'No one with this email uses Movie Night yet.'
-              : isApiError(failure, 409)
-                ? 'This person is already in the circle.'
-                : 'We couldn’t add them. Please try again.',
-          );
-        },
-      },
-    );
-  };
-
-  return (
-    <form className={styles.form} onSubmit={submit} noValidate>
-      <h2 id="circle-dialog-title" className={styles.dialogTitle}>
-        Invite to {circle.name}
-      </h2>
-      <p className={styles.dialogIntro}>
-        Your friend needs a Movie Night account. They’ll see the circle’s list right away.
-      </p>
-      <TextField
-        label="Friend’s email"
-        type="email"
-        autoComplete="off"
-        value={email}
-        data-autofocus
-        error={error}
-        onChange={(event) => {
-          setEmail(event.target.value);
-          setError(undefined);
-        }}
-      />
-      <div className={styles.formActions}>
-        <Button type="submit" disabled={invite.isPending}>
-          {invite.isPending ? 'Adding…' : 'Add to circle'}
-        </Button>
-      </div>
-    </form>
-  );
-}
-
-function LeaveConfirm({
-  circle,
-  onCancel,
-  onDone,
-}: {
-  circle: Circle;
-  onCancel: () => void;
-  onDone: () => void;
-}) {
-  const leave = useLeaveCircle();
-  const last = circle.memberCount === 1;
-
-  return (
-    <div className={styles.form}>
-      <h2 id="circle-dialog-title" className={styles.dialogTitle}>
-        Leave {circle.name}?
-      </h2>
-      <p className={styles.dialogIntro}>
-        {last
-          ? 'You’re the last one here, so the circle and its list will be deleted.'
-          : 'You’ll stop seeing its list. Movies you added stay for the others.'}
-      </p>
-      {leave.isError && (
-        <p role="alert" className={styles.problem}>
-          We couldn’t remove you from the circle. Please try again.
-        </p>
-      )}
-      <div className={styles.formActions}>
-        <Button variant="secondary" data-autofocus onClick={onCancel}>
-          Stay
-        </Button>
-        <Button
-          className={styles.danger}
-          disabled={leave.isPending}
-          onClick={() => {
-            leave.mutate(circle.id, { onSuccess: onDone });
-          }}
-        >
-          {leave.isPending ? 'Leaving…' : last ? 'Leave and delete' : 'Leave circle'}
-        </Button>
-      </div>
-    </div>
   );
 }
 
