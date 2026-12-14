@@ -192,68 +192,6 @@
   font-size: var(--text-xl);
 }
 
-.tagPicker {
-  margin: 0;
-  padding: 0;
-  border: none;
-}
-
-.tagPicker legend {
-  padding: 0;
-  margin-bottom: var(--space-2);
-  font-size: var(--text-sm);
-  font-weight: 700;
-}
-
-.tagOptions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.tagToggle {
-  padding: 0.2rem 0.85rem;
-  border: var(--line);
-  border-radius: var(--radius-pill);
-  background: var(--color-card);
-  color: var(--color-ink);
-  font: inherit;
-  font-size: var(--text-sm);
-  cursor: pointer;
-  transition: background-color 140ms ease;
-}
-
-.tagToggle:hover {
-  background: var(--color-highlight);
-}
-
-.tagToggle[aria-pressed='true'] {
-  background: var(--color-ink);
-  color: var(--color-card);
-}
-
-.newTag input {
-  field-sizing: content;
-  min-width: 4ch;
-  max-width: 16rem;
-  padding: 0.2rem 0.85rem;
-  border: 1.5px dashed var(--color-ink);
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--color-ink);
-  font: inherit;
-  font-size: var(--text-sm);
-}
-
-.newTag input:focus {
-  border-style: solid;
-  background: var(--color-card);
-}
-
-.newTag input::placeholder {
-  color: var(--color-muted);
-}
-
 .actions {
   display: flex;
   flex-wrap: wrap;

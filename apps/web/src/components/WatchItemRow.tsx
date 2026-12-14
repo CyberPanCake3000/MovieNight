@@ -7,6 +7,7 @@ interface WatchItemRowProps {
   item: WatchItem;
   onToggleWatched: (watched: boolean) => void;
   onQuickView: () => void;
+  onEditTags: () => void;
 }
 
 function EyeIcon() {
@@ -24,9 +25,29 @@ function EyeIcon() {
   );
 }
 
-export function WatchItemRow({ item, onToggleWatched, onQuickView }: WatchItemRowProps) {
+function PencilIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+      <path
+        d="M4 20h4L19 9l-4-4L4 16v4ZM13.5 6.5l4 4"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function WatchItemRow({
+  item,
+  onToggleWatched,
+  onQuickView,
+  onEditTags,
+}: WatchItemRowProps) {
   const { movie } = item;
   const watched = item.status === 'watched';
+  const hasTags = item.tags.length > 0;
   const src = posterUrl(movie.posterPath, 'w342');
   const meta = [movie.releaseYear, movie.genres.slice(0, 2).join(', ')].filter(Boolean).join(' · ');
 
@@ -53,13 +74,24 @@ export function WatchItemRow({ item, onToggleWatched, onQuickView }: WatchItemRo
       <div className={styles.main}>
         <h3 className={styles.title}>{movie.title}</h3>
         {meta && <p className={styles.meta}>{meta}</p>}
-        {item.tags.length > 0 && (
-          <ul className={styles.tags} aria-label="Tags">
-            {item.tags.map((tag) => (
-              <li key={tag.id}>{tag.label}</li>
-            ))}
-          </ul>
-        )}
+        <div className={styles.tagRow}>
+          {hasTags && (
+            <ul className={styles.tags} aria-label="Tags">
+              {item.tags.map((tag) => (
+                <li key={tag.id}>{tag.label}</li>
+              ))}
+            </ul>
+          )}
+          <button
+            type="button"
+            className={styles.editTags}
+            aria-label={`${hasTags ? 'Edit tags' : 'Add tags'}: ${movie.title}`}
+            onClick={onEditTags}
+          >
+            <PencilIcon />
+            {hasTags ? 'Edit' : 'Add tags'}
+          </button>
+        </div>
       </div>
 
       <p className={styles.added}>

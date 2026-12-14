@@ -119,6 +119,22 @@ export function useSetWatched(circleId: string) {
   });
 }
 
+export function useUpdateTags(circleId: string) {
+  const queryClient = useQueryClient();
+  const prefix = ['watchlist', circleId];
+
+  return useMutation({
+    mutationFn: ({ itemId, tags }: { itemId: string; tags: string[] }) =>
+      apiRequest<WatchItem>(`/watch-items/${itemId}`, { method: 'PATCH', body: { tags } }),
+    onSuccess: async (updated) => {
+      queryClient.setQueriesData<WatchlistData>({ queryKey: prefix }, (data) =>
+        updateItem(data, updated.id, updated),
+      );
+      await queryClient.invalidateQueries({ queryKey: ['tags', circleId] });
+    },
+  });
+}
+
 export function useCircleTags(circleId: string) {
   return useQuery({
     queryKey: ['tags', circleId],

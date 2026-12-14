@@ -1,0 +1,30 @@
+.body {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.body > header {
+  padding-right: var(--space-12);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--text-xl);
+}
+
+.movie {
+  margin: var(--space-1) 0 0;
+  color: var(--color-muted);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.error {
+  margin: 0;
+  font-weight: 700;
+}

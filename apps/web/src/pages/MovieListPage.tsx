@@ -1,10 +1,16 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useCircles } from '../api/circles';
-import { useSetWatched, useWatchlist, type WatchlistFilters } from '../api/watchlist';
+import {
+  useSetWatched,
+  useWatchlist,
+  type WatchItem,
+  type WatchlistFilters,
+} from '../api/watchlist';
 import { AddMovie } from '../components/AddMovie';
 import { Button } from '../components/Button';
 import { CircleTabs } from '../components/CircleTabs';
+import { EditTags } from '../components/EditTags';
 import { Modal } from '../components/Modal';
 import { MovieQuickView } from '../components/MovieQuickView';
 import { PageHeader } from '../components/PageHeader';
@@ -48,6 +54,7 @@ function CircleWatchlist({ circleId, circleName }: { circleId: string; circleNam
   const [openMovieId, setOpenMovieId] = useState<number | null>(null);
   const [announcement, setAnnouncement] = useState('');
   const [adding, setAdding] = useState(false);
+  const [editingItem, setEditingItem] = useState<WatchItem | null>(null);
 
   const updateFilter = (name: string, value: string, defaultValue: string) => {
     setSearchParams(
@@ -208,6 +215,9 @@ function CircleWatchlist({ circleId, circleName }: { circleId: string; circleNam
                   onQuickView={() => {
                     setOpenMovieId(item.movie.tmdbId);
                   }}
+                  onEditTags={() => {
+                    setEditingItem(item);
+                  }}
                 />
               </li>
             ))}
@@ -238,6 +248,31 @@ function CircleWatchlist({ circleId, circleName }: { circleId: string; circleNam
       )}
 
       {addDialog}
+
+      <Modal
+        open={editingItem !== null}
+        width="small"
+        labelledBy="edit-tags-title"
+        onClose={() => {
+          setEditingItem(null);
+        }}
+      >
+        {editingItem && (
+          <EditTags
+            key={editingItem.id}
+            circleId={circleId}
+            item={editingItem}
+            titleId="edit-tags-title"
+            onDone={(message) => {
+              setAnnouncement(message);
+              setEditingItem(null);
+            }}
+            onCancel={() => {
+              setEditingItem(null);
+            }}
+          />
+        )}
+      </Modal>
 
       <MovieQuickView
         tmdbId={openMovieId}

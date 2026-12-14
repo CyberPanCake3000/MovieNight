@@ -12,6 +12,10 @@
   width: min(52rem, calc(100vw - 2rem));
 }
 
+.small {
+  width: min(30rem, calc(100vw - 2rem));
+}
+
 .medium {
   width: min(40rem, calc(100vw - 2rem));
 }

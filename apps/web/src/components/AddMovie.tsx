@@ -1,10 +1,11 @@
 import { useId, useState, type KeyboardEvent } from 'react';
 import { isApiError } from '../api/client';
 import { useMovieSearch, type MovieSearchResult } from '../api/movies';
-import { useAddToWatchlist, useCircleTags } from '../api/watchlist';
+import { useAddToWatchlist } from '../api/watchlist';
 import { posterUrl } from '../lib/posters';
 import { useDebouncedValue } from '../lib/useDebouncedValue';
 import { Button } from './Button';
+import { TagPicker } from './TagPicker';
 import styles from './AddMovie.module.css';
 
 interface AddMovieProps {
@@ -46,25 +47,9 @@ function Draft({
   onCancel: () => void;
   onAdded: () => void;
 }) {
-  const { data: tags = [] } = useCircleTags(circleId);
   const add = useAddToWatchlist(circleId);
   const [selected, setSelected] = useState<string[]>([]);
-  const [newTag, setNewTag] = useState('');
   const headingId = useId();
-
-  const toggle = (label: string) => {
-    setSelected((current) =>
-      current.includes(label) ? current.filter((l) => l !== label) : [...current, label],
-    );
-  };
-
-  const addCustomTag = () => {
-    const label = newTag.trim();
-    if (label && !selected.includes(label)) setSelected((current) => [...current, label]);
-    setNewTag('');
-  };
-
-  const customSelected = selected.filter((label) => !tags.some((tag) => tag.label === label));
 
   return (
     <section className={styles.draft} aria-labelledby={headingId}>
@@ -80,44 +65,12 @@ function Draft({
         </div>
       </div>
 
-      <fieldset className={styles.tagPicker}>
-        <legend>Tags (optional)</legend>
-        <div className={styles.tagOptions}>
-          {[...tags.map((tag) => tag.label), ...customSelected].map((label) => (
-            <button
-              key={label}
-              type="button"
-              className={styles.tagToggle}
-              aria-pressed={selected.includes(label)}
-              onClick={() => {
-                toggle(label);
-              }}
-            >
-              {label}
-            </button>
-          ))}
-          <form
-            className={styles.newTag}
-            onSubmit={(event) => {
-              event.preventDefault();
-              addCustomTag();
-            }}
-          >
-            <label className="visually-hidden" htmlFor={`${headingId}-new-tag`}>
-              New tag
-            </label>
-            <input
-              id={`${headingId}-new-tag`}
-              value={newTag}
-              maxLength={40}
-              placeholder="+ New tag"
-              onChange={(event) => {
-                setNewTag(event.target.value);
-              }}
-            />
-          </form>
-        </div>
-      </fieldset>
+      <TagPicker
+        circleId={circleId}
+        selected={selected}
+        onChange={setSelected}
+        legend="Tags (optional)"
+      />
 
       <div className={styles.actions}>
         <Button

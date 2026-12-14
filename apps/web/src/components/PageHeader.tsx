@@ -10,7 +10,9 @@ export function PageHeader({ title, intro }: PageHeaderProps) {
   return (
     <div className={styles.header}>
       <title>{`${title} · Movie Night`}</title>
-      <h1 className={styles.title}>{title}</h1>
+      <h1 className={styles.title} tabIndex={-1}>
+        {title}
+      </h1>
       {intro && <p className={styles.intro}>{intro}</p>}
     </div>
   );

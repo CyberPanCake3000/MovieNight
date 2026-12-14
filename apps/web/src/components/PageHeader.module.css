@@ -13,3 +13,7 @@
   font-size: var(--text-lg);
   color: var(--color-muted);
 }
+
+.title:focus {
+  outline: none;
+}

@@ -1,6 +1,7 @@
 import { NavLink, Outlet, useNavigate } from 'react-router';
 import { useCurrentUser, useLogout } from '../auth/hooks';
 import styles from './AppLayout.module.css';
+import { BackToTop } from './BackToTop';
 import { Button } from './Button';
 
 const NAV_ITEMS = [
@@ -79,6 +80,7 @@ export function AppLayout() {
       <main id="main" className={styles.main}>
         <Outlet />
       </main>
+      <BackToTop />
     </div>
   );
 }

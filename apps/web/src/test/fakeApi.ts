@@ -259,13 +259,23 @@ export function installFakeApi(initial: Partial<FakeApi> = {}): FakeApi {
       }
       const itemMatch = /^\/watch-items\/([^/]+)$/.exec(route);
       if (method === 'PATCH' && itemMatch?.[1]) {
-        const { status } = body as { status: 'to_watch' | 'watched' };
+        const { status, tags } = body as { status?: 'to_watch' | 'watched'; tags?: string[] };
         const found = Object.values(state.watchlists)
           .flat()
           .find((item) => item.id === itemMatch[1]);
         if (!found) return Promise.resolve(json(404, { error: 'watch_item_not_found' }));
-        found.status = status;
-        found.watchedAt = status === 'watched' ? '2026-12-14T21:00:00.000Z' : null;
+        if (status) {
+          found.status = status;
+          found.watchedAt = status === 'watched' ? '2026-12-14T21:00:00.000Z' : null;
+        }
+        if (tags) {
+          found.tags = tags.map((label) => ({
+            id: `t-${label}`,
+            slug: label.toLowerCase(),
+            label,
+            custom: false,
+          }));
+        }
         return Promise.resolve(json(200, found));
       }
       if (method === 'GET' && path === '/public/movies/289') {

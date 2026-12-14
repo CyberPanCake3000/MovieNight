@@ -5,7 +5,7 @@ interface ModalProps {
   open: boolean;
   onClose: () => void;
   labelledBy: string;
-  width?: 'medium' | 'large';
+  width?: 'small' | 'medium' | 'large';
   children: ReactNode;
 }
 

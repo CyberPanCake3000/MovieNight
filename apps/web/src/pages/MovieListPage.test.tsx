@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { installFakeApi, watchlists } from '../test/fakeApi';
@@ -112,6 +112,62 @@ describe('Movie list page', () => {
     expect(titles().at(-1)).toBe('Movie 1');
     expect(screen.queryByRole('button', { name: 'Show more' })).not.toBeInTheDocument();
     expect(api.requests.some((request) => request.path.includes('cursor='))).toBe(true);
+  });
+
+  it('edits the tags of a movie already in the list', async () => {
+    const api = installFakeApi({ loggedIn: true });
+    renderApp('/list?circle=c-sam');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit tags: Spirited Away' }));
+    const dialog = screen.getByRole('dialog', { name: 'Edit tags' });
+    expect(within(dialog).getByRole('button', { name: 'Cozy' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cozy' }));
+    await userEvent.type(within(dialog).getByLabelText('New tag'), 'Ghibli{Enter}');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save tags' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(api.requests).toContainEqual({
+      method: 'PATCH',
+      path: '/watch-items/w-1',
+      body: { tags: ['Feel-good', 'Ghibli'] },
+    });
+    const row = screen.getByRole('heading', { name: 'Spirited Away' }).closest('article');
+    if (!row) throw new Error('row missing');
+    expect(
+      within(within(row).getByRole('list', { name: 'Tags' })).getByText('Ghibli'),
+    ).toBeVisible();
+    expect(within(row).queryByText('Cozy')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Tags updated for Spirited Away.');
+  });
+
+  it('stops at ten tags so the save cannot fail', async () => {
+    installFakeApi({ loggedIn: true });
+    renderApp('/list?circle=c-sam');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Add tags: Arrival' }));
+    const dialog = screen.getByRole('dialog', { name: 'Edit tags' });
+    const input = within(dialog).getByLabelText('New tag');
+    for (const label of ['A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8', 'A9', 'A10']) {
+      await userEvent.type(input, `${label}{Enter}`);
+    }
+
+    expect(within(dialog).getByText('10 of 10')).toBeInTheDocument();
+    expect(input).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Cozy' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'A1' })).toBeEnabled();
+  });
+
+  it('offers to add tags to a movie without any', async () => {
+    installFakeApi({ loggedIn: true });
+    renderApp('/list?circle=c-sam');
+
+    expect(await screen.findByRole('button', { name: 'Add tags: Arrival' })).toBeInTheDocument();
   });
 
   describe('adding a movie', () => {
