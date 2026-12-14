@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <path id="m" d="M0 26V0h6.5l4 10 4-10H21v26h-5V13l-3 7.5H8.5L5.5 13v13z"/>
+    <path id="n" d="M0 26V0h5l7.5 13V0h5v26h-5L5 13v13z"/>
+  </defs>
+  <circle cx="34" cy="34" r="28" fill="#1E1C1A"/>
+  <circle cx="31" cy="31" r="28" fill="#E86A4A" stroke="#1E1C1A" stroke-width="3"/>
+  <g transform="translate(10 22) rotate(-9 10 13)">
+    <use href="#m" x="2" y="2" fill="#1E1C1A"/>
+    <use href="#m" fill="#FFFFFF"/>
+  </g>
+  <g transform="translate(34 15) rotate(8 9 13)">
+    <use href="#n" x="2" y="2" fill="#1E1C1A"/>
+    <use href="#n" fill="#FFFFFF"/>
+  </g>
+</svg>
