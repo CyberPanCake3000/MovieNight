@@ -1,92 +1,170 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useCircles } from '../api/circles';
-import { useWatchlist, type WatchItem } from '../api/watchlist';
+import { useSetWatched, useWatchlist, type WatchItem } from '../api/watchlist';
+import { Button } from '../components/Button';
 import { CircleTabs } from '../components/CircleTabs';
-import { MovieCard } from '../components/MovieCard';
 import { MovieQuickView } from '../components/MovieQuickView';
 import { PageHeader } from '../components/PageHeader';
+import { WatchItemRow } from '../components/WatchItemRow';
 import styles from './MovieListPage.module.css';
 
-function WatchItemCard({ item, onQuickView }: { item: WatchItem; onQuickView: () => void }) {
-  return (
-    <MovieCard
-      title={item.movie.title}
-      releaseYear={item.movie.releaseYear}
-      genres={item.movie.genres}
-      posterPath={item.movie.posterPath}
-      onQuickView={onQuickView}
-    >
-      {item.tags.length > 0 && (
-        <ul className={styles.tags} aria-label="Tags">
-          {item.tags.map((tag) => (
-            <li key={tag.id}>{tag.label}</li>
-          ))}
-        </ul>
-      )}
-      {item.addedBy && <p className={styles.addedBy}>Added by {item.addedBy.name}</p>}
-    </MovieCard>
-  );
+type StatusFilter = 'all' | 'to_watch' | 'watched';
+type SortOrder = 'newest' | 'oldest';
+
+const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'to_watch', label: 'To watch' },
+  { value: 'watched', label: 'Watched' },
+];
+
+function readStatus(value: string | null): StatusFilter {
+  return value === 'to_watch' || value === 'watched' ? value : 'all';
 }
 
-function ItemSection({
-  title,
-  emptyText,
-  items,
-  onQuickView,
-}: {
-  title: string;
-  emptyText: string;
-  items: WatchItem[];
-  onQuickView: (tmdbId: number) => void;
-}) {
-  const headingId = `section-${title.toLowerCase().replace(/\s+/g, '-')}`;
+function readSort(value: string | null): SortOrder {
+  return value === 'oldest' ? 'oldest' : 'newest';
+}
+
+function adders(items: WatchItem[]): { id: string; name: string }[] {
+  const byId = new Map<string, string>();
+  for (const item of items) {
+    if (item.addedBy) byId.set(item.addedBy.id, item.addedBy.name);
+  }
+  return [...byId].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+function CircleWatchlist({ circleId }: { circleId: string }) {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { data: items, isPending, isError } = useWatchlist(circleId);
+  const setWatched = useSetWatched(circleId);
+  const [openMovieId, setOpenMovieId] = useState<number | null>(null);
+
+  const status = readStatus(searchParams.get('status'));
+  const addedBy = searchParams.get('by') ?? '';
+  const sort = readSort(searchParams.get('sort'));
+
+  const updateFilter = (name: string, value: string, defaultValue: string) => {
+    setSearchParams(
+      (params) => {
+        if (value === defaultValue) params.delete(name);
+        else params.set(name, value);
+        return params;
+      },
+      { replace: true },
+    );
+  };
+
+  const clearFilters = () => {
+    setSearchParams({ circle: circleId }, { replace: true });
+  };
+
+  if (isPending) return <p role="status">Loading the list…</p>;
+  if (isError) return <p role="alert">We couldn’t load this list. Please try again.</p>;
+
+  if (items.length === 0) {
+    return <p className={styles.empty}>Nothing here yet. Add a movie you want to see.</p>;
+  }
+
+  const people = adders(items);
+  const visible = items
+    .filter((item) => status === 'all' || item.status === status)
+    .filter((item) => addedBy === '' || item.addedBy?.id === addedBy)
+    .sort((a, b) => {
+      const diff = Date.parse(a.addedAt) - Date.parse(b.addedAt);
+      return sort === 'newest' ? -diff : diff;
+    });
+  const watchedCount = items.filter((item) => item.status === 'watched').length;
+
   return (
-    <section aria-labelledby={headingId} className={styles.section}>
-      <h2 id={headingId} className={styles.sectionTitle}>
-        {title} <span className={styles.count}>{items.length}</span>
-      </h2>
-      {items.length === 0 ? (
-        <p className={styles.empty}>{emptyText}</p>
+    <>
+      <div className={styles.toolbar} role="group" aria-label="Filters">
+        <fieldset className={styles.segmented}>
+          <legend className="visually-hidden">Show</legend>
+          {STATUS_OPTIONS.map((option) => (
+            <label key={option.value}>
+              <input
+                type="radio"
+                name="status"
+                value={option.value}
+                checked={status === option.value}
+                onChange={() => {
+                  updateFilter('status', option.value, 'all');
+                }}
+              />
+              <span>{option.label}</span>
+            </label>
+          ))}
+        </fieldset>
+
+        <label className={styles.select}>
+          <span>Added by</span>
+          <select
+            value={addedBy}
+            onChange={(event) => {
+              updateFilter('by', event.target.value, '');
+            }}
+          >
+            <option value="">Anyone</option>
+            {people.map((person) => (
+              <option key={person.id} value={person.id}>
+                {person.name}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className={styles.select}>
+          <span>Date added</span>
+          <select
+            value={sort}
+            onChange={(event) => {
+              updateFilter('sort', event.target.value, 'newest');
+            }}
+          >
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+          </select>
+        </label>
+
+        <p className={styles.summary} aria-live="polite">
+          {visible.length === items.length
+            ? `${String(items.length)} movies · ${String(watchedCount)} watched`
+            : `Showing ${String(visible.length)} of ${String(items.length)}`}
+        </p>
+      </div>
+
+      {visible.length === 0 ? (
+        <div className={styles.noMatch}>
+          <p>No movies match these filters.</p>
+          <Button variant="secondary" onClick={clearFilters}>
+            Clear filters
+          </Button>
+        </div>
       ) : (
-        <ul className={styles.grid}>
-          {items.map((item) => (
+        <ul className={styles.list}>
+          {visible.map((item) => (
             <li key={item.id}>
-              <WatchItemCard
+              <WatchItemRow
                 item={item}
+                onToggleWatched={(watched) => {
+                  setWatched.mutate({ itemId: item.id, watched });
+                }}
                 onQuickView={() => {
-                  onQuickView(item.movie.tmdbId);
+                  setOpenMovieId(item.movie.tmdbId);
                 }}
               />
             </li>
           ))}
         </ul>
       )}
-    </section>
-  );
-}
 
-function CircleWatchlist({ circleId }: { circleId: string }) {
-  const { data: items, isPending, isError } = useWatchlist(circleId);
-  const [openMovieId, setOpenMovieId] = useState<number | null>(null);
+      {setWatched.isError && (
+        <p role="alert" className={styles.error}>
+          We couldn’t save that change. Please try again.
+        </p>
+      )}
 
-  if (isPending) return <p role="status">Loading the list…</p>;
-  if (isError) return <p role="alert">We couldn’t load this list. Please try again.</p>;
-
-  return (
-    <>
-      <ItemSection
-        title="To watch"
-        emptyText="Nothing here yet. Add a movie you want to see."
-        items={items.filter((item) => item.status === 'to_watch')}
-        onQuickView={setOpenMovieId}
-      />
-      <ItemSection
-        title="Watched"
-        emptyText="No watched movies yet."
-        items={items.filter((item) => item.status === 'watched')}
-        onQuickView={setOpenMovieId}
-      />
       <MovieQuickView
         tmdbId={openMovieId}
         onClose={() => {
@@ -120,9 +198,9 @@ export function MovieListPage() {
         ) : (
           <>
             <CircleTabs circles={circles} activeId={active.id} />
-            <div className={styles.panel}>
+            <section className={styles.panel} aria-label={`${active.name} list`}>
               <CircleWatchlist key={active.id} circleId={active.id} />
-            </div>
+            </section>
           </>
         )}
       </div>

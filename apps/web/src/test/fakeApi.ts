@@ -54,13 +54,14 @@ function watchItem(
   status: 'to_watch' | 'watched',
   tags: string[],
   addedBy: string,
+  addedAt: string,
 ) {
   return {
     id,
     circleId: 'c-sam',
     status,
     note: null,
-    addedAt: '2026-12-01T20:00:00.000Z',
+    addedAt,
     watchedAt: status === 'watched' ? '2026-12-05T22:00:00.000Z' : null,
     addedBy: { id: `u-${addedBy}`, name: addedBy },
     movie: {
@@ -84,8 +85,16 @@ function watchItem(
 export const watchlists: Record<string, unknown[]> = {
   'c-personal': [],
   'c-sam': [
-    watchItem('w-1', 'Spirited Away', 'to_watch', ['Cozy', 'Feel-good'], 'Sam'),
-    watchItem('w-22', 'Casablanca', 'watched', ['Date night'], 'Alex'),
+    watchItem(
+      'w-1',
+      'Spirited Away',
+      'to_watch',
+      ['Cozy', 'Feel-good'],
+      'Sam',
+      '2026-12-03T20:00:00.000Z',
+    ),
+    watchItem('w-22', 'Casablanca', 'watched', ['Date night'], 'Alex', '2026-11-20T20:00:00.000Z'),
+    watchItem('w-333', 'Arrival', 'to_watch', [], 'Alex', '2026-12-10T20:00:00.000Z'),
   ],
 };
 
@@ -136,6 +145,23 @@ export function installFakeApi(initial: Partial<FakeApi> = {}): FakeApi {
       if (method === 'GET' && watchlistMatch?.[1]) {
         const items = watchlists[watchlistMatch[1]];
         return Promise.resolve(items ? json(200, items) : json(404, { error: 'circle_not_found' }));
+      }
+      const itemMatch = /^\/watch-items\/([^/]+)$/.exec(path);
+      if (method === 'PATCH' && itemMatch?.[1]) {
+        const { status } = body as { status: 'to_watch' | 'watched' };
+        for (const items of Object.values(watchlists) as { id: string }[][]) {
+          const found = items.find((item) => item.id === itemMatch[1]);
+          if (found) {
+            return Promise.resolve(
+              json(200, {
+                ...found,
+                status,
+                watchedAt: status === 'watched' ? '2026-12-14T21:00:00.000Z' : null,
+              }),
+            );
+          }
+        }
+        return Promise.resolve(json(404, { error: 'watch_item_not_found' }));
       }
       if (method === 'GET' && path === '/public/movies/289') {
         return Promise.resolve(json(503, { error: 'unavailable' }));

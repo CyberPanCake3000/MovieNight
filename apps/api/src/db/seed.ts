@@ -196,7 +196,9 @@ async function seed(db: Database): Promise<void> {
       .returning();
     const tagId = new Map(insertedTags.map((t) => [t.slug, t.id]));
 
-    for (const item of demoWatchItems) {
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    for (const [index, item] of demoWatchItems.entries()) {
+      const addedAt = new Date(Date.now() - (demoWatchItems.length - index) * 3 * DAY_MS);
       const [inserted] = await tx
         .insert(watchItems)
         .values({
@@ -205,7 +207,8 @@ async function seed(db: Database): Promise<void> {
           addedBy: idOf(item.addedBy),
           note: item.note,
           status: item.watched ? 'watched' : 'to_watch',
-          watchedAt: item.watched ? new Date() : null,
+          addedAt,
+          watchedAt: item.watched ? new Date(addedAt.getTime() + 2 * DAY_MS) : null,
         })
         .returning();
       const watchItemId = must(inserted, `watch item ${item.tmdbId}`).id;

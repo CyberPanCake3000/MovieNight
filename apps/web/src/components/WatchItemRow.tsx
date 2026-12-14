@@ -1,0 +1,92 @@
+import type { WatchItem } from '../api/watchlist';
+import { formatShortDate } from '../lib/dates';
+import { posterUrl } from '../lib/posters';
+import styles from './WatchItemRow.module.css';
+
+interface WatchItemRowProps {
+  item: WatchItem;
+  onToggleWatched: (watched: boolean) => void;
+  onQuickView: () => void;
+}
+
+function EyeIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+      <path
+        d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+      <circle cx="12" cy="12" r="3" fill="currentColor" />
+    </svg>
+  );
+}
+
+export function WatchItemRow({ item, onToggleWatched, onQuickView }: WatchItemRowProps) {
+  const { movie } = item;
+  const watched = item.status === 'watched';
+  const src = posterUrl(movie.posterPath, 'w342');
+  const meta = [movie.releaseYear, movie.genres.slice(0, 2).join(', ')].filter(Boolean).join(' · ');
+
+  return (
+    <article className={watched ? `${styles.row} ${styles.watched}` : styles.row}>
+      <button
+        type="button"
+        className={styles.thumb}
+        aria-label={`Quick view: ${movie.title}`}
+        onClick={onQuickView}
+      >
+        {src ? (
+          <img src={src} alt="" loading="lazy" />
+        ) : (
+          <span className={styles.initial} aria-hidden="true">
+            {movie.title.charAt(0)}
+          </span>
+        )}
+        <span className={styles.overlay} aria-hidden="true">
+          <EyeIcon />
+        </span>
+      </button>
+
+      <div className={styles.main}>
+        <h3 className={styles.title}>{movie.title}</h3>
+        {meta && <p className={styles.meta}>{meta}</p>}
+        {item.tags.length > 0 && (
+          <ul className={styles.tags} aria-label="Tags">
+            {item.tags.map((tag) => (
+              <li key={tag.id}>{tag.label}</li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <p className={styles.added}>
+        {item.addedBy ? `Added by ${item.addedBy.name}` : 'Added'}
+        <br />
+        <time dateTime={item.addedAt}>{formatShortDate(item.addedAt)}</time>
+      </p>
+
+      <div className={styles.status}>
+        <label className={styles.check}>
+          <input
+            type="checkbox"
+            checked={watched}
+            onChange={(event) => {
+              onToggleWatched(event.target.checked);
+            }}
+          />
+          <span>
+            Watched<span className="visually-hidden">: {movie.title}</span>
+          </span>
+        </label>
+        {watched && item.watchedAt && (
+          <time className={styles.watchedAt} dateTime={item.watchedAt}>
+            {formatShortDate(item.watchedAt)}
+          </time>
+        )}
+      </div>
+    </article>
+  );
+}
