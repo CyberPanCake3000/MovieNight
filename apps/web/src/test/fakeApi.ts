@@ -43,6 +43,52 @@ export const favorites = [
   },
 ];
 
+export const circles = [
+  { id: 'c-personal', name: 'Just me', kind: 'personal', role: 'owner', memberCount: 1 },
+  { id: 'c-sam', name: 'Movie nights with Sam', kind: 'shared', role: 'owner', memberCount: 2 },
+];
+
+function watchItem(
+  id: string,
+  title: string,
+  status: 'to_watch' | 'watched',
+  tags: string[],
+  addedBy: string,
+) {
+  return {
+    id,
+    circleId: 'c-sam',
+    status,
+    note: null,
+    addedAt: '2026-12-01T20:00:00.000Z',
+    watchedAt: status === 'watched' ? '2026-12-05T22:00:00.000Z' : null,
+    addedBy: { id: `u-${addedBy}`, name: addedBy },
+    movie: {
+      tmdbId: id === 'w-1' ? 129 : 1000 + id.length,
+      title,
+      releaseYear: 2001,
+      runtimeMin: 120,
+      genres: ['Drama'],
+      posterPath: null,
+      tmdbRating: 7.5,
+    },
+    tags: tags.map((label) => ({
+      id: `t-${label}`,
+      slug: label.toLowerCase(),
+      label,
+      custom: false,
+    })),
+  };
+}
+
+export const watchlists: Record<string, unknown[]> = {
+  'c-personal': [],
+  'c-sam': [
+    watchItem('w-1', 'Spirited Away', 'to_watch', ['Cozy', 'Feel-good'], 'Sam'),
+    watchItem('w-22', 'Casablanca', 'watched', ['Date night'], 'Alex'),
+  ],
+};
+
 export interface FakeApi {
   loggedIn: boolean;
   serverDown: boolean;
@@ -82,6 +128,14 @@ export function installFakeApi(initial: Partial<FakeApi> = {}): FakeApi {
           return Promise.resolve(json(200, alex));
         }
         return Promise.resolve(json(401, { error: 'invalid_credentials' }));
+      }
+      if (method === 'GET' && path === '/circles') {
+        return Promise.resolve(json(200, circles));
+      }
+      const watchlistMatch = /^\/circles\/([^/]+)\/watchlist$/.exec(path);
+      if (method === 'GET' && watchlistMatch?.[1]) {
+        const items = watchlists[watchlistMatch[1]];
+        return Promise.resolve(items ? json(200, items) : json(404, { error: 'circle_not_found' }));
       }
       if (method === 'GET' && path === '/public/movies/289') {
         return Promise.resolve(json(503, { error: 'unavailable' }));

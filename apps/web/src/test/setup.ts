@@ -15,3 +15,19 @@ Object.assign(HTMLDialogElement.prototype, {
     this.dispatchEvent(new Event('close'));
   },
 });
+
+class NoopResizeObserver {
+  observe() {
+    return undefined;
+  }
+  unobserve() {
+    return undefined;
+  }
+  disconnect() {
+    return undefined;
+  }
+}
+globalThis.ResizeObserver = NoopResizeObserver;
+Element.prototype.scrollIntoView = function scrollIntoView() {
+  return undefined;
+};
