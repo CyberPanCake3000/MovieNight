@@ -2,8 +2,10 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useCircles } from '../api/circles';
 import { useSetWatched, useWatchlist, type WatchItem } from '../api/watchlist';
+import { AddMovie } from '../components/AddMovie';
 import { Button } from '../components/Button';
 import { CircleTabs } from '../components/CircleTabs';
+import { Modal } from '../components/Modal';
 import { MovieQuickView } from '../components/MovieQuickView';
 import { PageHeader } from '../components/PageHeader';
 import { WatchItemRow } from '../components/WatchItemRow';
@@ -34,11 +36,13 @@ function adders(items: WatchItem[]): { id: string; name: string }[] {
   return [...byId].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
 }
 
-function CircleWatchlist({ circleId }: { circleId: string }) {
+function CircleWatchlist({ circleId, circleName }: { circleId: string; circleName: string }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const { data: items, isPending, isError } = useWatchlist(circleId);
   const setWatched = useSetWatched(circleId);
   const [openMovieId, setOpenMovieId] = useState<number | null>(null);
+  const [announcement, setAnnouncement] = useState('');
+  const [adding, setAdding] = useState(false);
 
   const status = readStatus(searchParams.get('status'));
   const addedBy = searchParams.get('by') ?? '';
@@ -62,8 +66,59 @@ function CircleWatchlist({ circleId }: { circleId: string }) {
   if (isPending) return <p role="status">Loading the list…</p>;
   if (isError) return <p role="alert">We couldn’t load this list. Please try again.</p>;
 
+  const addButton = (
+    <Button
+      className={styles.addButton}
+      onClick={() => {
+        setAdding(true);
+      }}
+    >
+      <span aria-hidden="true">+</span> Add a movie
+    </Button>
+  );
+
+  const addDialog = (
+    <>
+      <Modal
+        open={adding}
+        width="medium"
+        labelledBy="add-movie-title"
+        onClose={() => {
+          setAdding(false);
+        }}
+      >
+        <div className={styles.addHeader}>
+          <h2 id="add-movie-title" className={styles.addTitle}>
+            Add a movie
+          </h2>
+          <p className={styles.addTo}>to {circleName}</p>
+        </div>
+        {adding && (
+          <AddMovie
+            circleId={circleId}
+            circleName={circleName}
+            existingTmdbIds={new Set(items.map((item) => item.movie.tmdbId))}
+            onAdded={(title) => {
+              setAnnouncement(`${title} added to the list.`);
+              setAdding(false);
+            }}
+          />
+        )}
+      </Modal>
+      <p className="visually-hidden" role="status">
+        {announcement}
+      </p>
+    </>
+  );
+
   if (items.length === 0) {
-    return <p className={styles.empty}>Nothing here yet. Add a movie you want to see.</p>;
+    return (
+      <div className={styles.emptyState}>
+        <p className={styles.empty}>Nothing here yet. Add a movie you want to see.</p>
+        {addButton}
+        {addDialog}
+      </div>
+    );
   }
 
   const people = adders(items);
@@ -127,11 +182,14 @@ function CircleWatchlist({ circleId }: { circleId: string }) {
           </select>
         </label>
 
-        <p className={styles.summary} aria-live="polite">
-          {visible.length === items.length
-            ? `${String(items.length)} movies · ${String(watchedCount)} watched`
-            : `Showing ${String(visible.length)} of ${String(items.length)}`}
-        </p>
+        <div className={styles.toolbarEnd}>
+          <p className={styles.summary} aria-live="polite">
+            {visible.length === items.length
+              ? `${String(items.length)} movies · ${String(watchedCount)} watched`
+              : `Showing ${String(visible.length)} of ${String(items.length)}`}
+          </p>
+          {addButton}
+        </div>
       </div>
 
       {visible.length === 0 ? (
@@ -164,6 +222,8 @@ function CircleWatchlist({ circleId }: { circleId: string }) {
           We couldn’t save that change. Please try again.
         </p>
       )}
+
+      {addDialog}
 
       <MovieQuickView
         tmdbId={openMovieId}
@@ -199,7 +259,11 @@ export function MovieListPage() {
           <>
             <CircleTabs circles={circles} activeId={active.id} />
             <section className={styles.panel} aria-label={`${active.name} list`}>
-              <CircleWatchlist key={active.id} circleId={active.id} />
+              <CircleWatchlist
+                key={active.id}
+                circleId={active.id}
+                circleName={active.kind === 'personal' ? 'your personal list' : active.name}
+              />
             </section>
           </>
         )}

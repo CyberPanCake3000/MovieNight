@@ -89,4 +89,73 @@ describe('Movie list page', () => {
 
     expect(await screen.findByRole('dialog', { name: 'Spirited Away' })).toBeInTheDocument();
   });
+
+  describe('adding a movie', () => {
+    async function openAddDialog() {
+      await userEvent.click(await screen.findByRole('button', { name: 'Add a movie' }));
+      return screen.getByRole('dialog', { name: 'Add a movie' });
+    }
+
+    it('searches in a dialog and adds the picked movie with tags on top of the list', async () => {
+      const api = installFakeApi({ loggedIn: true });
+      renderApp('/list?circle=c-sam');
+
+      const dialog = await openAddDialog();
+      expect(within(dialog).getByText('to Movie nights with Sam')).toBeInTheDocument();
+      const search = within(dialog).getByRole('combobox', {
+        name: 'Search movies to add to Movie nights with Sam',
+      });
+      expect(search).toHaveFocus();
+
+      await userEvent.type(search, 'howl');
+      await userEvent.click(
+        await within(dialog).findByRole('option', { name: /Howl’s Moving Castle/ }),
+      );
+
+      const draft = within(dialog).getByRole('region', { name: 'Howl’s Moving Castle' });
+      await userEvent.click(within(draft).getByRole('button', { name: 'Cozy' }));
+      await userEvent.type(
+        within(draft).getByRole('textbox', { name: 'New tag' }),
+        'Ghibli{Enter}',
+      );
+      expect(within(draft).getByRole('button', { name: 'Ghibli' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      await userEvent.click(within(draft).getByRole('button', { name: 'Add to list' }));
+
+      expect(
+        await screen.findByText('Howl’s Moving Castle added to the list.'),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(titles()[0]).toBe('Howl’s Moving Castle');
+      expect(api.requests).toContainEqual({
+        method: 'POST',
+        path: '/circles/c-sam/watchlist',
+        body: { tmdbId: 4935, tags: ['Cozy', 'Ghibli'] },
+      });
+    });
+
+    it('works with the keyboard and marks movies that are already in the list', async () => {
+      installFakeApi({ loggedIn: true });
+      renderApp('/list?circle=c-sam');
+
+      const dialog = await openAddDialog();
+      await userEvent.keyboard('spirited');
+      const option = await within(dialog).findByRole('option', { name: /Spirited Away/ });
+      expect(option).toHaveAttribute('aria-disabled', 'true');
+      expect(option).toHaveTextContent('Already in this list');
+
+      await userEvent.keyboard('{ArrowDown}{Enter}');
+      expect(within(dialog).queryByRole('button', { name: 'Add to list' })).not.toBeInTheDocument();
+    });
+
+    it('can be opened from an empty list', async () => {
+      installFakeApi({ loggedIn: true });
+      renderApp('/list');
+
+      const dialog = await openAddDialog();
+      expect(within(dialog).getByText('to your personal list')).toBeInTheDocument();
+    });
+  });
 });

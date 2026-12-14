@@ -1,0 +1,57 @@
+.dialog {
+  max-height: calc(100vh - 2rem);
+  padding: 0;
+  border: var(--line);
+  border-radius: var(--radius-md);
+  background: var(--color-paper);
+  color: var(--color-ink);
+  box-shadow: 10px 10px 0 var(--color-ink);
+}
+
+.large {
+  width: min(52rem, calc(100vw - 2rem));
+}
+
+.medium {
+  width: min(40rem, calc(100vw - 2rem));
+}
+
+.dialog::backdrop {
+  background: rgb(30 28 26 / 0.6);
+}
+
+.dialog[open] {
+  animation: pop 200ms ease-out;
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+.body {
+  position: relative;
+  padding: var(--space-8);
+}
+
+.close {
+  position: absolute;
+  top: var(--space-4);
+  right: var(--space-4);
+  width: 2.75rem;
+  height: 2.75rem;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: var(--line);
+  border-radius: 50%;
+  background: var(--color-card);
+  color: var(--color-ink);
+  cursor: pointer;
+}
+
+.close:hover {
+  background: var(--color-mustard);
+}

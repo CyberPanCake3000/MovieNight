@@ -98,6 +98,32 @@ export const watchlists: Record<string, unknown[]> = {
   ],
 };
 
+export const searchCatalog = [
+  {
+    tmdbId: 129,
+    title: 'Spirited Away',
+    releaseYear: 2001,
+    genres: ['Animation'],
+    posterPath: null,
+    overview: null,
+    tmdbRating: 8.5,
+  },
+  {
+    tmdbId: 4935,
+    title: 'Howl’s Moving Castle',
+    releaseYear: 2004,
+    genres: ['Animation', 'Fantasy'],
+    posterPath: null,
+    overview: null,
+    tmdbRating: 8.4,
+  },
+];
+
+export const circleTags = [
+  { id: 't-cozy', slug: 'cozy', label: 'Cozy', custom: false },
+  { id: 't-dark', slug: 'dark', label: 'Dark', custom: false },
+];
+
 export interface FakeApi {
   loggedIn: boolean;
   serverDown: boolean;
@@ -137,6 +163,38 @@ export function installFakeApi(initial: Partial<FakeApi> = {}): FakeApi {
           return Promise.resolve(json(200, alex));
         }
         return Promise.resolve(json(401, { error: 'invalid_credentials' }));
+      }
+      if (method === 'GET' && path.startsWith('/movies/search?q=')) {
+        const q = decodeURIComponent(path.slice('/movies/search?q='.length)).toLowerCase();
+        const results = searchCatalog.filter((movie) => movie.title.toLowerCase().includes(q));
+        return Promise.resolve(json(200, { source: 'local', results }));
+      }
+      if (method === 'GET' && /^\/circles\/[^/]+\/tags$/.test(path)) {
+        return Promise.resolve(json(200, circleTags));
+      }
+      const addMatch = /^\/circles\/([^/]+)\/watchlist$/.exec(path);
+      if (method === 'POST' && addMatch?.[1]) {
+        const { tmdbId, tags } = body as { tmdbId: number; tags: string[] };
+        const movie = searchCatalog.find((m) => m.tmdbId === tmdbId);
+        if (!movie) return Promise.resolve(json(404, { error: 'movie_not_found' }));
+        return Promise.resolve(
+          json(201, {
+            id: `w-new-${String(tmdbId)}`,
+            circleId: addMatch[1],
+            status: 'to_watch',
+            note: null,
+            addedAt: '2026-12-14T21:00:00.000Z',
+            watchedAt: null,
+            addedBy: { id: alex.id, name: alex.name },
+            movie: { ...movie, runtimeMin: 119 },
+            tags: tags.map((label) => ({
+              id: `t-${label}`,
+              slug: label.toLowerCase(),
+              label,
+              custom: false,
+            })),
+          }),
+        );
       }
       if (method === 'GET' && path === '/circles') {
         return Promise.resolve(json(200, circles));

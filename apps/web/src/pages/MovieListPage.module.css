@@ -9,6 +9,37 @@
   padding: var(--space-6) var(--space-8) var(--space-4);
 }
 
+.toolbarEnd {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.addButton {
+  white-space: nowrap;
+}
+
+.emptyState {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}
+
+.addHeader {
+  margin-bottom: var(--space-6);
+  padding-right: var(--space-12);
+}
+
+.addTitle {
+  font-size: var(--text-xl);
+}
+
+.addTo {
+  margin: 0;
+  color: var(--color-muted);
+}
+
 .toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -89,7 +120,7 @@
 }
 
 .summary {
-  margin: 0 0 0 auto;
+  margin: 0;
   color: var(--color-muted);
 }
 

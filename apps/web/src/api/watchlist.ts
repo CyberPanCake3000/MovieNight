@@ -73,3 +73,25 @@ export function useSetWatched(circleId: string) {
     },
   });
 }
+
+export function useCircleTags(circleId: string) {
+  return useQuery({
+    queryKey: ['tags', circleId],
+    queryFn: ({ signal }) => apiRequest<Tag[]>(`/circles/${circleId}/tags`, { signal }),
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function useAddToWatchlist(circleId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { tmdbId: number; tags: string[] }) =>
+      apiRequest<WatchItem>(`/circles/${circleId}/watchlist`, { method: 'POST', body: input }),
+    onSuccess: (added) => {
+      queryClient.setQueryData<WatchItem[]>(['watchlist', circleId], (items) =>
+        items ? [added, ...items] : [added],
+      );
+      void queryClient.invalidateQueries({ queryKey: ['tags', circleId] });
+    },
+  });
+}
