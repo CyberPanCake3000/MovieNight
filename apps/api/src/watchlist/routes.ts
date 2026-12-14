@@ -20,7 +20,14 @@ export const watchlistRoutes: FastifyPluginCallbackZod<{
     {
       schema: {
         params: z.object({ circleId: z.uuid() }),
-        querystring: z.object({ status: status.optional(), tag: z.string().min(1).optional() }),
+        querystring: z.object({
+          status: status.optional(),
+          tag: z.string().min(1).optional(),
+          addedBy: z.uuid().optional(),
+          sort: z.enum(['newest', 'oldest']).default('newest'),
+          limit: z.coerce.number().int().min(1).max(100).default(30),
+          cursor: z.string().min(1).max(200).optional(),
+        }),
       },
     },
     async (request) =>

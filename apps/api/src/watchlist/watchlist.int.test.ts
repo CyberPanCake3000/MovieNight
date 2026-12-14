@@ -1,4 +1,6 @@
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { movies, users, watchItems } from '../db/schema.js';
 import {
   createCircle,
   createHarness,
@@ -47,6 +49,9 @@ describe('watchlist', () => {
       headers: { cookie },
     });
 
+  const titles = (response: { json: () => unknown }) =>
+    (response.json() as { items: { movie: { title: string } }[] }).items.map((i) => i.movie.title);
+
   it('requires a session', async () => {
     const response = await h.app.inject({ method: 'GET', url: `/circles/${circleId}/watchlist` });
     expect(response.statusCode).toBe(401);
@@ -72,7 +77,7 @@ describe('watchlist', () => {
     });
 
     const samView = await list(sam);
-    expect(samView.json()).toHaveLength(1);
+    expect(samView.json<{ items: unknown[] }>().items).toHaveLength(1);
 
     const tags = await h.app.inject({
       method: 'GET',
@@ -113,11 +118,8 @@ describe('watchlist', () => {
       payload: { status: 'watched' },
     });
 
-    const toWatch = (await list(alex, '?status=to_watch')).json<{ movie: { title: string } }[]>();
-    expect(toWatch.map((i) => i.movie.title)).toEqual(['Night Shift']);
-
-    const feelGood = (await list(alex, '?tag=feel-good')).json<{ movie: { title: string } }[]>();
-    expect(feelGood.map((i) => i.movie.title)).toEqual(['Sunny Days']);
+    expect(titles(await list(alex, '?status=to_watch'))).toEqual(['Night Shift']);
+    expect(titles(await list(alex, '?tag=feel-good'))).toEqual(['Sunny Days']);
   });
 
   it('marks as watched, then back to watch, and replaces tags', async () => {
@@ -160,6 +162,131 @@ describe('watchlist', () => {
     });
 
     expect(remove.statusCode).toBe(204);
-    expect((await list(alex)).json()).toEqual([]);
+    expect((await list(alex)).json<{ items: unknown[] }>().items).toEqual([]);
+  });
+
+  describe('pagination', () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const base = Date.parse('2026-12-01T12:00:00.000Z');
+
+    beforeEach(async () => {
+      const [alexRow] = await h.db.select().from(users).where(eq(users.name, 'Alex'));
+      const [samRow] = await h.db.select().from(users).where(eq(users.name, 'Sam'));
+      if (!alexRow || !samRow) throw new Error('users missing');
+      const inserted = await h.db
+        .insert(movies)
+        .values(
+          ['One', 'Two', 'Three', 'Four', 'Five'].map((title, index) => ({
+            tmdbId: 3001 + index,
+            title,
+            genres: [],
+          })),
+        )
+        .returning();
+      await h.db.insert(watchItems).values(
+        inserted.map((movie, index) => ({
+          circleId,
+          movieId: movie.id,
+          addedBy: index % 2 === 0 ? alexRow.id : samRow.id,
+          addedAt: new Date(base + Math.min(index, 3) * DAY),
+          status: index === 1 ? ('watched' as const) : ('to_watch' as const),
+          watchedAt: index === 1 ? new Date(base + 2 * DAY) : null,
+        })),
+      );
+    });
+
+    const walk = async (query: string) => {
+      const pages: string[][] = [];
+      let cursor: string | null = null;
+      do {
+        const suffix: string = cursor ? `&cursor=${cursor}` : '';
+        const response = await list(alex, `?${query}${suffix}`);
+        expect(response.statusCode).toBe(200);
+        const body = response.json<{ nextCursor: string | null }>();
+        pages.push(titles(response));
+        cursor = body.nextCursor;
+      } while (cursor);
+      return pages;
+    };
+
+    it('walks every item exactly once, newest first, even with equal timestamps', async () => {
+      const pages = await walk('limit=2');
+
+      expect(pages).toHaveLength(3);
+      const all = pages.flat();
+      expect(new Set(all).size).toBe(5);
+      expect(all.slice(2)).toEqual(['Three', 'Two', 'One']);
+      expect(new Set(all.slice(0, 2))).toEqual(new Set(['Four', 'Five']));
+    });
+
+    it('walks oldest first', async () => {
+      expect((await walk('limit=3&sort=oldest')).flat().slice(0, 3)).toEqual([
+        'One',
+        'Two',
+        'Three',
+      ]);
+    });
+
+    it('applies filters on the server and reports matching and circle totals', async () => {
+      const [sam] = await h.db.select().from(users).where(eq(users.name, 'Sam'));
+      const response = await list(alex, `?addedBy=${sam?.id ?? ''}&limit=1`);
+      const body = response.json<{
+        matching: number;
+        nextCursor: string | null;
+        summary: { total: number; watched: number; addedBy: { name: string }[] };
+      }>();
+
+      expect(titles(response)).toEqual(['Four']);
+      expect(body.matching).toBe(2);
+      expect(body.nextCursor).not.toBeNull();
+      expect(body.summary).toEqual({
+        total: 5,
+        watched: 1,
+        addedBy: [
+          expect.objectContaining({ name: 'Alex' }),
+          expect.objectContaining({ name: 'Sam' }),
+        ],
+      });
+
+      expect(titles(await list(alex, '?status=watched'))).toEqual(['Two']);
+    });
+
+    it('rejects a broken or foreign cursor', async () => {
+      expect((await list(alex, '?cursor=not-a-cursor')).statusCode).toBe(400);
+      const foreign = Buffer.from('00000000-0000-4000-8000-000000000000').toString('base64url');
+      expect((await list(alex, `?cursor=${foreign}`)).json()).toEqual({ error: 'invalid_cursor' });
+    });
+
+    it('caps the page size', async () => {
+      expect((await list(alex, '?limit=500')).statusCode).toBe(400);
+    });
+  });
+
+  describe('movie search', () => {
+    it('marks results that are already in the circle', async () => {
+      await add(alex, { tmdbId: 1001 });
+      const response = await h.app.inject({
+        method: 'GET',
+        url: `/movies/search?q=s&circleId=${circleId}`,
+        headers: { cookie: sam },
+      });
+
+      const results = response.json<{ results: { title: string; inList: boolean }[] }>().results;
+      expect(results).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ title: 'Night Shift', inList: true }),
+          expect.objectContaining({ title: 'Sunny Days', inList: false }),
+        ]),
+      );
+    });
+
+    it('does not reveal another circle', async () => {
+      const response = await h.app.inject({
+        method: 'GET',
+        url: `/movies/search?q=night&circleId=${circleId}`,
+        headers: { cookie: outsider },
+      });
+      expect(response.statusCode).toBe(404);
+    });
   });
 });

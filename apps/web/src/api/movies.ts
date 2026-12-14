@@ -9,15 +9,16 @@ export interface MovieSearchResult {
   posterPath: string | null;
   overview: string | null;
   tmdbRating: number | null;
+  inList: boolean;
 }
 
-export function useMovieSearch(query: string) {
+export function useMovieSearch(query: string, circleId: string) {
   const q = query.trim();
   return useQuery({
-    queryKey: ['movies', 'search', q],
+    queryKey: ['movies', 'search', circleId, q],
     queryFn: ({ signal }) =>
       apiRequest<{ source: 'tmdb' | 'local'; results: MovieSearchResult[] }>(
-        `/movies/search?q=${encodeURIComponent(q)}`,
+        `/movies/search?${new URLSearchParams({ q, circleId }).toString()}`,
         { signal },
       ),
     enabled: q.length >= 2,

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useCircles } from '../api/circles';
-import { useSetWatched, useWatchlist, type WatchItem } from '../api/watchlist';
+import { useSetWatched, useWatchlist, type WatchlistFilters } from '../api/watchlist';
 import { AddMovie } from '../components/AddMovie';
 import { Button } from '../components/Button';
 import { CircleTabs } from '../components/CircleTabs';
@@ -28,25 +28,26 @@ function readSort(value: string | null): SortOrder {
   return value === 'oldest' ? 'oldest' : 'newest';
 }
 
-function adders(items: WatchItem[]): { id: string; name: string }[] {
-  const byId = new Map<string, string>();
-  for (const item of items) {
-    if (item.addedBy) byId.set(item.addedBy.id, item.addedBy.name);
-  }
-  return [...byId].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
-}
-
 function CircleWatchlist({ circleId, circleName }: { circleId: string; circleName: string }) {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { data: items, isPending, isError } = useWatchlist(circleId);
+  const status = readStatus(searchParams.get('status'));
+  const addedBy = searchParams.get('by') ?? '';
+  const sort = readSort(searchParams.get('sort'));
+  const filters: WatchlistFilters = { status, addedBy, sort };
+
+  const {
+    data,
+    isPending,
+    isError,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+    isPlaceholderData,
+  } = useWatchlist(circleId, filters);
   const setWatched = useSetWatched(circleId);
   const [openMovieId, setOpenMovieId] = useState<number | null>(null);
   const [announcement, setAnnouncement] = useState('');
   const [adding, setAdding] = useState(false);
-
-  const status = readStatus(searchParams.get('status'));
-  const addedBy = searchParams.get('by') ?? '';
-  const sort = readSort(searchParams.get('sort'));
 
   const updateFilter = (name: string, value: string, defaultValue: string) => {
     setSearchParams(
@@ -65,6 +66,12 @@ function CircleWatchlist({ circleId, circleName }: { circleId: string; circleNam
 
   if (isPending) return <p role="status">Loading the list…</p>;
   if (isError) return <p role="alert">We couldn’t load this list. Please try again.</p>;
+
+  const firstPage = data.pages[0];
+  const summary = firstPage?.summary ?? { total: 0, watched: 0, addedBy: [] };
+  const matching = firstPage?.matching ?? 0;
+  const items = data.pages.flatMap((page) => page.items);
+  const filtered = status !== 'all' || addedBy !== '';
 
   const addButton = (
     <Button
@@ -97,7 +104,6 @@ function CircleWatchlist({ circleId, circleName }: { circleId: string; circleNam
           <AddMovie
             circleId={circleId}
             circleName={circleName}
-            existingTmdbIds={new Set(items.map((item) => item.movie.tmdbId))}
             onAdded={(title) => {
               setAnnouncement(`${title} added to the list.`);
               setAdding(false);
@@ -111,7 +117,7 @@ function CircleWatchlist({ circleId, circleName }: { circleId: string; circleNam
     </>
   );
 
-  if (items.length === 0) {
+  if (summary.total === 0) {
     return (
       <div className={styles.emptyState}>
         <p className={styles.empty}>Nothing here yet. Add a movie you want to see.</p>
@@ -120,16 +126,6 @@ function CircleWatchlist({ circleId, circleName }: { circleId: string; circleNam
       </div>
     );
   }
-
-  const people = adders(items);
-  const visible = items
-    .filter((item) => status === 'all' || item.status === status)
-    .filter((item) => addedBy === '' || item.addedBy?.id === addedBy)
-    .sort((a, b) => {
-      const diff = Date.parse(a.addedAt) - Date.parse(b.addedAt);
-      return sort === 'newest' ? -diff : diff;
-    });
-  const watchedCount = items.filter((item) => item.status === 'watched').length;
 
   return (
     <>
@@ -161,7 +157,7 @@ function CircleWatchlist({ circleId, circleName }: { circleId: string; circleNam
             }}
           >
             <option value="">Anyone</option>
-            {people.map((person) => (
+            {summary.addedBy.map((person) => (
               <option key={person.id} value={person.id}>
                 {person.name}
               </option>
@@ -184,15 +180,15 @@ function CircleWatchlist({ circleId, circleName }: { circleId: string; circleNam
 
         <div className={styles.toolbarEnd}>
           <p className={styles.summary} aria-live="polite">
-            {visible.length === items.length
-              ? `${String(items.length)} movies · ${String(watchedCount)} watched`
-              : `Showing ${String(visible.length)} of ${String(items.length)}`}
+            {filtered
+              ? `${String(matching)} of ${String(summary.total)} match`
+              : `${String(summary.total)} movies · ${String(summary.watched)} watched`}
           </p>
           {addButton}
         </div>
       </div>
 
-      {visible.length === 0 ? (
+      {items.length === 0 ? (
         <div className={styles.noMatch}>
           <p>No movies match these filters.</p>
           <Button variant="secondary" onClick={clearFilters}>
@@ -200,21 +196,39 @@ function CircleWatchlist({ circleId, circleName }: { circleId: string; circleNam
           </Button>
         </div>
       ) : (
-        <ul className={styles.list}>
-          {visible.map((item) => (
-            <li key={item.id}>
-              <WatchItemRow
-                item={item}
-                onToggleWatched={(watched) => {
-                  setWatched.mutate({ itemId: item.id, watched });
+        <>
+          <ul className={styles.list} aria-busy={isPlaceholderData}>
+            {items.map((item) => (
+              <li key={item.id}>
+                <WatchItemRow
+                  item={item}
+                  onToggleWatched={(watched) => {
+                    setWatched.mutate({ itemId: item.id, watched });
+                  }}
+                  onQuickView={() => {
+                    setOpenMovieId(item.movie.tmdbId);
+                  }}
+                />
+              </li>
+            ))}
+          </ul>
+          <div className={styles.more}>
+            <p className={styles.shown}>
+              Showing {items.length} of {matching}
+            </p>
+            {hasNextPage && (
+              <Button
+                variant="secondary"
+                disabled={isFetchingNextPage}
+                onClick={() => {
+                  void fetchNextPage();
                 }}
-                onQuickView={() => {
-                  setOpenMovieId(item.movie.tmdbId);
-                }}
-              />
-            </li>
-          ))}
-        </ul>
+              >
+                {isFetchingNextPage ? 'Loading…' : 'Show more'}
+              </Button>
+            )}
+          </div>
+        </>
       )}
 
       {setWatched.isError && (

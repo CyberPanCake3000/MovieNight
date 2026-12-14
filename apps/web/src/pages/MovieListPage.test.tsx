@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { installFakeApi } from '../test/fakeApi';
+import { installFakeApi, watchlists } from '../test/fakeApi';
 import { renderApp } from '../test/renderApp';
 
 function titles(): string[] {
@@ -48,7 +48,7 @@ describe('Movie list page', () => {
 
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Added by' }), 'Alex');
     expect(titles()).toEqual(['Arrival']);
-    expect(screen.getByText('Showing 1 of 3')).toBeInTheDocument();
+    expect(screen.getByText('1 of 3 match')).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('radio', { name: 'All' }));
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Date added' }), 'oldest');
@@ -88,6 +88,30 @@ describe('Movie list page', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Quick view: Spirited Away' }));
 
     expect(await screen.findByRole('dialog', { name: 'Spirited Away' })).toBeInTheDocument();
+  });
+
+  it('loads a long list page by page from the server', async () => {
+    const template = watchlists['c-sam']?.[0];
+    if (!template) throw new Error('fixture missing');
+    const many = Array.from({ length: 35 }, (_, index) => ({
+      ...template,
+      id: `w-many-${String(index).padStart(2, '0')}`,
+      addedAt: new Date(Date.UTC(2026, 10, 1 + index)).toISOString(),
+      movie: { ...template.movie, tmdbId: 5000 + index, title: `Movie ${String(index + 1)}` },
+    }));
+    const api = installFakeApi({ loggedIn: true, watchlists: { ...watchlists, 'c-sam': many } });
+    renderApp('/list?circle=c-sam');
+
+    expect(await screen.findByText('Showing 30 of 35')).toBeInTheDocument();
+    expect(titles()).toHaveLength(30);
+    expect(titles()[0]).toBe('Movie 35');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Show more' }));
+
+    expect(await screen.findByText('Showing 35 of 35')).toBeInTheDocument();
+    expect(titles().at(-1)).toBe('Movie 1');
+    expect(screen.queryByRole('button', { name: 'Show more' })).not.toBeInTheDocument();
+    expect(api.requests.some((request) => request.path.includes('cursor='))).toBe(true);
   });
 
   describe('adding a movie', () => {

@@ -131,6 +131,7 @@ export const watchItems = pgTable(
   (t) => [
     unique('watch_items_movie_per_circle').on(t.circleId, t.movieId),
     index().on(t.circleId, t.status),
+    index('watch_items_circle_added_at_idx').on(t.circleId, t.addedAt, t.id),
     check(
       'watch_items_watched_at_matches_status',
       sql`(${t.status} = 'watched') = (${t.watchedAt} IS NOT NULL)`,

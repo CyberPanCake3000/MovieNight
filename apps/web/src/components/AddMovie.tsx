@@ -10,7 +10,6 @@ import styles from './AddMovie.module.css';
 interface AddMovieProps {
   circleId: string;
   circleName: string;
-  existingTmdbIds: Set<number>;
   onAdded: (title: string) => void;
 }
 
@@ -149,7 +148,7 @@ function Draft({
   );
 }
 
-export function AddMovie({ circleId, circleName, existingTmdbIds, onAdded }: AddMovieProps) {
+export function AddMovie({ circleId, circleName, onAdded }: AddMovieProps) {
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(-1);
   const [picked, setPicked] = useState<MovieSearchResult | null>(null);
@@ -157,12 +156,12 @@ export function AddMovie({ circleId, circleName, existingTmdbIds, onAdded }: Add
   const inputId = useId();
 
   const debounced = useDebouncedValue(query, 300);
-  const search = useMovieSearch(debounced);
+  const search = useMovieSearch(debounced, circleId);
   const results = (search.data ?? []).slice(0, 6);
   const showList = debounced.trim().length >= 2;
 
   const choose = (movie: MovieSearchResult) => {
-    if (existingTmdbIds.has(movie.tmdbId)) return;
+    if (movie.inList) return;
     setPicked(movie);
     setQuery('');
     setActiveIndex(-1);
@@ -255,7 +254,7 @@ export function AddMovie({ circleId, circleName, existingTmdbIds, onAdded }: Add
           ) : null}
           <ul id={listId} role="listbox" aria-label="Search results" className={styles.results}>
             {results.map((movie, index) => {
-              const inList = existingTmdbIds.has(movie.tmdbId);
+              const { inList } = movie;
               return (
                 <li
                   key={movie.tmdbId}

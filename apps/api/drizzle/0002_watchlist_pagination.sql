@@ -1,0 +1,1 @@
+CREATE INDEX "watch_items_circle_added_at_idx" ON "watch_items" USING btree ("circle_id","added_at","id");

@@ -82,7 +82,9 @@ function watchItem(
   };
 }
 
-export const watchlists: Record<string, unknown[]> = {
+type FakeWatchItem = ReturnType<typeof watchItem>;
+
+export const watchlists: Record<string, FakeWatchItem[]> = {
   'c-personal': [],
   'c-sam': [
     watchItem(
@@ -128,6 +130,40 @@ export interface FakeApi {
   loggedIn: boolean;
   serverDown: boolean;
   requests: { method: string; path: string; body: unknown }[];
+  watchlists: Record<string, FakeWatchItem[]>;
+}
+
+function listPage(items: FakeWatchItem[], params: URLSearchParams) {
+  const status = params.get('status');
+  const addedBy = params.get('addedBy');
+  const sort = params.get('sort') ?? 'newest';
+  const limit = Number(params.get('limit') ?? '30');
+  const cursor = params.get('cursor');
+
+  const matching = items
+    .filter((item) => !status || item.status === status)
+    .filter((item) => !addedBy || item.addedBy.id === addedBy)
+    .sort((a, b) => {
+      const diff = a.addedAt.localeCompare(b.addedAt) || a.id.localeCompare(b.id);
+      return sort === 'newest' ? -diff : diff;
+    });
+  const start = cursor ? matching.findIndex((item) => item.id === atob(cursor)) + 1 : 0;
+  const page = matching.slice(start, start + limit);
+  const last = page.at(-1);
+  const adders = new Map(items.map((item) => [item.addedBy.id, item.addedBy.name]));
+
+  return {
+    items: page,
+    nextCursor: start + limit < matching.length && last ? btoa(last.id) : null,
+    matching: matching.length,
+    summary: {
+      total: items.length,
+      watched: items.filter((item) => item.status === 'watched').length,
+      addedBy: [...adders]
+        .map(([id, name]) => ({ id, name }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    },
+  };
 }
 
 function json(status: number, body: unknown): Response {
@@ -138,7 +174,13 @@ function json(status: number, body: unknown): Response {
 }
 
 export function installFakeApi(initial: Partial<FakeApi> = {}): FakeApi {
-  const state: FakeApi = { loggedIn: false, serverDown: false, requests: [], ...initial };
+  const state: FakeApi = {
+    loggedIn: false,
+    serverDown: false,
+    requests: [],
+    watchlists: structuredClone(watchlists),
+    ...initial,
+  };
 
   vi.stubGlobal(
     'fetch',
@@ -164,9 +206,18 @@ export function installFakeApi(initial: Partial<FakeApi> = {}): FakeApi {
         }
         return Promise.resolve(json(401, { error: 'invalid_credentials' }));
       }
-      if (method === 'GET' && path.startsWith('/movies/search?q=')) {
-        const q = decodeURIComponent(path.slice('/movies/search?q='.length)).toLowerCase();
-        const results = searchCatalog.filter((movie) => movie.title.toLowerCase().includes(q));
+      const [route = '', queryString = ''] = path.split('?');
+      const params = new URLSearchParams(queryString);
+
+      if (method === 'GET' && route === '/movies/search') {
+        const q = (params.get('q') ?? '').toLowerCase();
+        const inCircle = state.watchlists[params.get('circleId') ?? ''] ?? [];
+        const results = searchCatalog
+          .filter((movie) => movie.title.toLowerCase().includes(q))
+          .map((movie) => ({
+            ...movie,
+            inList: inCircle.some((item) => item.movie.tmdbId === movie.tmdbId),
+          }));
         return Promise.resolve(json(200, { source: 'local', results }));
       }
       if (method === 'GET' && /^\/circles\/[^/]+\/tags$/.test(path)) {
@@ -177,49 +228,45 @@ export function installFakeApi(initial: Partial<FakeApi> = {}): FakeApi {
         const { tmdbId, tags } = body as { tmdbId: number; tags: string[] };
         const movie = searchCatalog.find((m) => m.tmdbId === tmdbId);
         if (!movie) return Promise.resolve(json(404, { error: 'movie_not_found' }));
-        return Promise.resolve(
-          json(201, {
-            id: `w-new-${String(tmdbId)}`,
-            circleId: addMatch[1],
-            status: 'to_watch',
-            note: null,
-            addedAt: '2026-12-14T21:00:00.000Z',
-            watchedAt: null,
-            addedBy: { id: alex.id, name: alex.name },
-            movie: { ...movie, runtimeMin: 119 },
-            tags: tags.map((label) => ({
-              id: `t-${label}`,
-              slug: label.toLowerCase(),
-              label,
-              custom: false,
-            })),
-          }),
-        );
+        const added: FakeWatchItem = {
+          id: `w-new-${String(tmdbId)}`,
+          circleId: addMatch[1],
+          status: 'to_watch',
+          note: null,
+          addedAt: '2026-12-14T21:00:00.000Z',
+          watchedAt: null,
+          addedBy: { id: alex.id, name: alex.name },
+          movie: { ...movie, runtimeMin: 119 },
+          tags: tags.map((label) => ({
+            id: `t-${label}`,
+            slug: label.toLowerCase(),
+            label,
+            custom: false,
+          })),
+        };
+        (state.watchlists[addMatch[1]] ??= []).push(added);
+        return Promise.resolve(json(201, added));
       }
       if (method === 'GET' && path === '/circles') {
         return Promise.resolve(json(200, circles));
       }
-      const watchlistMatch = /^\/circles\/([^/]+)\/watchlist$/.exec(path);
+      const watchlistMatch = /^\/circles\/([^/]+)\/watchlist$/.exec(route);
       if (method === 'GET' && watchlistMatch?.[1]) {
-        const items = watchlists[watchlistMatch[1]];
-        return Promise.resolve(items ? json(200, items) : json(404, { error: 'circle_not_found' }));
+        const items = state.watchlists[watchlistMatch[1]];
+        return Promise.resolve(
+          items ? json(200, listPage(items, params)) : json(404, { error: 'circle_not_found' }),
+        );
       }
-      const itemMatch = /^\/watch-items\/([^/]+)$/.exec(path);
+      const itemMatch = /^\/watch-items\/([^/]+)$/.exec(route);
       if (method === 'PATCH' && itemMatch?.[1]) {
         const { status } = body as { status: 'to_watch' | 'watched' };
-        for (const items of Object.values(watchlists) as { id: string }[][]) {
-          const found = items.find((item) => item.id === itemMatch[1]);
-          if (found) {
-            return Promise.resolve(
-              json(200, {
-                ...found,
-                status,
-                watchedAt: status === 'watched' ? '2026-12-14T21:00:00.000Z' : null,
-              }),
-            );
-          }
-        }
-        return Promise.resolve(json(404, { error: 'watch_item_not_found' }));
+        const found = Object.values(state.watchlists)
+          .flat()
+          .find((item) => item.id === itemMatch[1]);
+        if (!found) return Promise.resolve(json(404, { error: 'watch_item_not_found' }));
+        found.status = status;
+        found.watchedAt = status === 'watched' ? '2026-12-14T21:00:00.000Z' : null;
+        return Promise.resolve(json(200, found));
       }
       if (method === 'GET' && path === '/public/movies/289') {
         return Promise.resolve(json(503, { error: 'unavailable' }));

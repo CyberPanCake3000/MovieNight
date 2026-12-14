@@ -44,7 +44,7 @@ export async function buildApp({
   await app.register(authRoutes, { db, sessionTtlMs, secureCookies });
   await app.register(publicRoutes, { db });
   await app.register(circleRoutes, { db });
-  await app.register(movieRoutes, { provider: movieProvider });
+  await app.register(movieRoutes, { db, provider: movieProvider });
   await app.register(watchlistRoutes, { db, provider: movieProvider });
 
   return app;
