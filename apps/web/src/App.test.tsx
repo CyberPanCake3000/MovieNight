@@ -9,7 +9,7 @@ describe('App shell', () => {
     installFakeApi({ loggedIn: true });
   });
 
-  it('has four pages in the primary navigation', async () => {
+  it('has three pages in the primary navigation', async () => {
     renderApp('/');
 
     const nav = await screen.findByRole('navigation', { name: 'Primary' });
@@ -17,7 +17,7 @@ describe('App shell', () => {
       within(nav)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Main', 'Tonight', 'Movie list', 'Your circles']);
+    ).toEqual(['Main', 'Movie list', 'Your circles']);
   });
 
   it('shows the big Movie Night hero and the feed only on the main page', async () => {
@@ -32,8 +32,15 @@ describe('App shell', () => {
     }
   });
 
+  it('sends the old Tonight address to the main page', async () => {
+    renderApp('/tonight');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Movie Night' }),
+    ).toBeInTheDocument();
+  });
+
   it.each([
-    ['/tonight', 'Tonight'],
     ['/list', 'Movie list'],
     ['/circles', 'Your circles'],
   ])('renders %s with its own title and no hero', async (path, title) => {

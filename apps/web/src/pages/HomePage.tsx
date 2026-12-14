@@ -5,13 +5,6 @@ import styles from './HomePage.module.css';
 
 const FEED_SECTIONS = [
   {
-    id: 'tonight',
-    title: 'Tonight',
-    to: '/tonight',
-    linkLabel: 'Pick a movie',
-    placeholder: 'A quick pick for tonight will appear here.',
-  },
-  {
     id: 'list',
     title: 'Fresh in your lists',
     to: '/list',
@@ -40,6 +33,12 @@ export function HomePage() {
       </section>
 
       <div className={styles.feed}>
+        <section className={styles.section} aria-labelledby="feed-tonight">
+          <div className={styles.sectionHeader}>
+            <h2 id="feed-tonight">Tonight</h2>
+          </div>
+          <Placeholder>Pick for me: choose who you are with, the mood and the time.</Placeholder>
+        </section>
         {FEED_SECTIONS.map((section) => (
           <section
             key={section.id}

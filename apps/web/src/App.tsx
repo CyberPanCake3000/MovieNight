@@ -1,4 +1,4 @@
-import { Route, Routes } from 'react-router';
+import { Navigate, Route, Routes } from 'react-router';
 import { useCurrentUser } from './auth/hooks';
 import { RequireAuth, SessionStatus } from './auth/RequireAuth';
 import { AppLayout } from './components/AppLayout';
@@ -8,7 +8,6 @@ import { LandingPage } from './pages/LandingPage';
 import { LoginPage } from './pages/LoginPage';
 import { MovieListPage } from './pages/MovieListPage';
 import { NotFoundPage } from './pages/NotFoundPage';
-import { TonightPage } from './pages/TonightPage';
 
 function HomeOrLanding() {
   const { data: user, isPending, isError } = useCurrentUser();
@@ -23,7 +22,7 @@ export function App() {
       <Route element={<AppLayout />}>
         <Route index element={<HomeOrLanding />} />
         <Route element={<RequireAuth />}>
-          <Route path="tonight" element={<TonightPage />} />
+          <Route path="tonight" element={<Navigate to="/" replace />} />
           <Route path="list" element={<MovieListPage />} />
           <Route path="circles" element={<CirclesPage />} />
           <Route path="*" element={<NotFoundPage />} />

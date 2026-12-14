@@ -213,6 +213,14 @@ export async function listWatchlist(
   };
 }
 
+export async function listUnwatched(db: Database, circleId: string): Promise<WatchItemDto[]> {
+  const rows = await db.query.watchItems.findMany({
+    where: and(eq(watchItems.circleId, circleId), eq(watchItems.status, 'to_watch')),
+    with: withDetails,
+  });
+  return rows.map(toDto);
+}
+
 export async function tmdbIdsInCircle(
   db: Database,
   circleId: string,

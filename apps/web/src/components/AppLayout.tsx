@@ -6,7 +6,6 @@ import { Button } from './Button';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Main' },
-  { to: '/tonight', label: 'Tonight' },
   { to: '/list', label: 'Movie list' },
   { to: '/circles', label: 'Your circles' },
 ] as const;
