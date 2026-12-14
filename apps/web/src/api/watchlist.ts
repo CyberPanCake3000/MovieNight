@@ -86,6 +86,26 @@ function updateItem(data: WatchlistData | undefined, itemId: string, patch: Part
   };
 }
 
+function withoutItem(data: WatchlistData | undefined, itemId: string) {
+  if (!data) return data;
+  const removed = data.pages.flatMap((page) => page.items).find((item) => item.id === itemId);
+  if (!removed) return data;
+  const watched = removed.status === 'watched' ? 1 : 0;
+  return {
+    ...data,
+    pages: data.pages.map((page) => ({
+      ...page,
+      items: page.items.filter((item) => item.id !== itemId),
+      matching: page.matching - 1,
+      summary: {
+        ...page.summary,
+        total: page.summary.total - 1,
+        watched: page.summary.watched - watched,
+      },
+    })),
+  };
+}
+
 export function useSetWatched(circleId: string) {
   const queryClient = useQueryClient();
   const prefix = ['watchlist', circleId];
@@ -133,6 +153,31 @@ export function useUpdateTags(circleId: string) {
       await queryClient.invalidateQueries({ queryKey: ['tags', circleId] });
     },
   });
+}
+
+export function useRemoveFromWatchlist(circleId: string) {
+  const queryClient = useQueryClient();
+
+  const mutation = useMutation({
+    mutationFn: (itemId: string) =>
+      apiRequest<undefined>(`/watch-items/${itemId}`, { method: 'DELETE' }),
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: ['watchlist', circleId] });
+    },
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['watchlist', circleId] }),
+        queryClient.invalidateQueries({ queryKey: ['movies', 'search', circleId] }),
+      ]),
+  });
+
+  const hide = (itemId: string) => {
+    queryClient.setQueriesData<WatchlistData>({ queryKey: ['watchlist', circleId] }, (data) =>
+      withoutItem(data, itemId),
+    );
+  };
+
+  return { ...mutation, hide };
 }
 
 export function useCircleTags(circleId: string) {

@@ -131,6 +131,7 @@ export interface FakeApi {
   serverDown: boolean;
   requests: { method: string; path: string; body: unknown }[];
   watchlists: Record<string, FakeWatchItem[]>;
+  failing: string[];
 }
 
 function listPage(items: FakeWatchItem[], params: URLSearchParams) {
@@ -179,6 +180,7 @@ export function installFakeApi(initial: Partial<FakeApi> = {}): FakeApi {
     serverDown: false,
     requests: [],
     watchlists: structuredClone(watchlists),
+    failing: [],
     ...initial,
   };
 
@@ -191,7 +193,9 @@ export function installFakeApi(initial: Partial<FakeApi> = {}): FakeApi {
       const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
       state.requests.push({ method, path, body });
 
-      if (state.serverDown) return Promise.resolve(json(503, { error: 'unavailable' }));
+      if (state.serverDown || state.failing.includes(`${method} ${path}`)) {
+        return Promise.resolve(json(503, { error: 'unavailable' }));
+      }
 
       if (method === 'GET' && path === '/auth/me') {
         return Promise.resolve(
@@ -258,6 +262,16 @@ export function installFakeApi(initial: Partial<FakeApi> = {}): FakeApi {
         );
       }
       const itemMatch = /^\/watch-items\/([^/]+)$/.exec(route);
+      if (method === 'DELETE' && itemMatch?.[1]) {
+        for (const items of Object.values(state.watchlists)) {
+          const index = items.findIndex((item) => item.id === itemMatch[1]);
+          if (index >= 0) {
+            items.splice(index, 1);
+            return Promise.resolve(new Response(null, { status: 204 }));
+          }
+        }
+        return Promise.resolve(json(404, { error: 'watch_item_not_found' }));
+      }
       if (method === 'PATCH' && itemMatch?.[1]) {
         const { status, tags } = body as { status?: 'to_watch' | 'watched'; tags?: string[] };
         const found = Object.values(state.watchlists)

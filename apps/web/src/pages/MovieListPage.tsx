@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useCircles } from '../api/circles';
 import {
+  useRemoveFromWatchlist,
   useSetWatched,
   useWatchlist,
   type WatchItem,
@@ -14,6 +15,7 @@ import { EditTags } from '../components/EditTags';
 import { Modal } from '../components/Modal';
 import { MovieQuickView } from '../components/MovieQuickView';
 import { PageHeader } from '../components/PageHeader';
+import { UndoBar } from '../components/UndoBar';
 import { WatchItemRow } from '../components/WatchItemRow';
 import styles from './MovieListPage.module.css';
 
@@ -55,6 +57,54 @@ function CircleWatchlist({ circleId, circleName }: { circleId: string; circleNam
   const [announcement, setAnnouncement] = useState('');
   const [adding, setAdding] = useState(false);
   const [editingItem, setEditingItem] = useState<WatchItem | null>(null);
+  const remove = useRemoveFromWatchlist(circleId);
+  const [removing, setRemoving] = useState<WatchItem | null>(null);
+  const [removeError, setRemoveError] = useState('');
+  const removingRef = useRef<WatchItem | null>(null);
+  const focusAfterRender = useRef<{ id: string } | { index: number } | null>(null);
+
+  useEffect(() => {
+    removingRef.current = removing;
+  }, [removing]);
+
+  const commitRemoval = (item: WatchItem) => {
+    remove.hide(item.id);
+    remove.mutate(item.id, {
+      onError: () => {
+        setRemoveError(`We couldn’t remove ${item.movie.title}. It’s back in the list.`);
+      },
+    });
+  };
+
+  const { mutate: removeNow } = remove;
+  useEffect(
+    () => () => {
+      if (removingRef.current) removeNow(removingRef.current.id);
+    },
+    [removeNow],
+  );
+
+  useEffect(() => {
+    const target = focusAfterRender.current;
+    if (!target) return;
+    focusAfterRender.current = null;
+    const buttons = [...document.querySelectorAll<HTMLElement>('[data-remove]')];
+    const button =
+      'id' in target
+        ? buttons.find((candidate) => candidate.dataset.remove === target.id)
+        : buttons[Math.min(target.index, buttons.length - 1)];
+    button?.focus();
+  });
+
+  const startRemoval = (item: WatchItem, index: number) => {
+    if (removing) commitRemoval(removing);
+    setRemoveError('');
+    setRemoving(item);
+    focusAfterRender.current = { index };
+    setAnnouncement(
+      `${item.movie.title} removed from the list. Undo is available for a few seconds.`,
+    );
+  };
 
   const updateFilter = (name: string, value: string, defaultValue: string) => {
     setSearchParams(
@@ -75,9 +125,18 @@ function CircleWatchlist({ circleId, circleName }: { circleId: string; circleNam
   if (isError) return <p role="alert">We couldn’t load this list. Please try again.</p>;
 
   const firstPage = data.pages[0];
-  const summary = firstPage?.summary ?? { total: 0, watched: 0, addedBy: [] };
-  const matching = firstPage?.matching ?? 0;
-  const items = data.pages.flatMap((page) => page.items);
+  const loadedSummary = firstPage?.summary ?? { total: 0, watched: 0, addedBy: [] };
+  const removedHere = data.pages.some((page) =>
+    page.items.some((item) => item.id === removing?.id),
+  );
+  const items = data.pages.flatMap((page) => page.items).filter((item) => item.id !== removing?.id);
+  const hidden = removedHere && removing ? 1 : 0;
+  const summary = {
+    ...loadedSummary,
+    total: loadedSummary.total - hidden,
+    watched: loadedSummary.watched - (hidden && removing?.status === 'watched' ? 1 : 0),
+  };
+  const matching = (firstPage?.matching ?? 0) - hidden;
   const filtered = status !== 'all' || addedBy !== '';
 
   const addButton = (
@@ -124,12 +183,39 @@ function CircleWatchlist({ circleId, circleName }: { circleId: string; circleNam
     </>
   );
 
+  const removal = (
+    <>
+      {removeError && (
+        <p role="alert" className={styles.error}>
+          {removeError}
+        </p>
+      )}
+
+      {removing && (
+        <UndoBar
+          key={removing.id}
+          message={`${removing.movie.title} removed from the list.`}
+          onUndo={() => {
+            focusAfterRender.current = { id: removing.id };
+            setAnnouncement(`${removing.movie.title} is back in the list.`);
+            setRemoving(null);
+          }}
+          onExpire={() => {
+            commitRemoval(removing);
+            setRemoving(null);
+          }}
+        />
+      )}
+    </>
+  );
+
   if (summary.total === 0) {
     return (
       <div className={styles.emptyState}>
         <p className={styles.empty}>Nothing here yet. Add a movie you want to see.</p>
         {addButton}
         {addDialog}
+        {removal}
       </div>
     );
   }
@@ -205,7 +291,7 @@ function CircleWatchlist({ circleId, circleName }: { circleId: string; circleNam
       ) : (
         <>
           <ul className={styles.list} aria-busy={isPlaceholderData}>
-            {items.map((item) => (
+            {items.map((item, index) => (
               <li key={item.id}>
                 <WatchItemRow
                   item={item}
@@ -217,6 +303,9 @@ function CircleWatchlist({ circleId, circleName }: { circleId: string; circleNam
                   }}
                   onEditTags={() => {
                     setEditingItem(item);
+                  }}
+                  onRemove={() => {
+                    startRemoval(item, index);
                   }}
                 />
               </li>
@@ -240,6 +329,8 @@ function CircleWatchlist({ circleId, circleName }: { circleId: string; circleNam
           </div>
         </>
       )}
+
+      {removal}
 
       {setWatched.isError && (
         <p role="alert" className={styles.error}>

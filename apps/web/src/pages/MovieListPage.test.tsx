@@ -1,8 +1,9 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { installFakeApi, watchlists } from '../test/fakeApi';
 import { renderApp } from '../test/renderApp';
+import { UNDO_MS } from '../components/UndoBar';
 
 function titles(): string[] {
   return screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent);
@@ -236,6 +237,79 @@ describe('Movie list page', () => {
 
       const dialog = await openAddDialog();
       expect(within(dialog).getByText('to your personal list')).toBeInTheDocument();
+    });
+  });
+
+  describe('removing a movie', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const setup = (failing: string[] = []) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime.bind(vi) });
+      const api = installFakeApi({ loggedIn: true, failing });
+      renderApp('/list?circle=c-sam');
+      return { user, api };
+    };
+
+    const deletes = (api: { requests: { method: string; path: string }[] }) =>
+      api.requests.filter((request) => request.method === 'DELETE');
+
+    it('hides the movie at once and deletes it when the undo time runs out', async () => {
+      const { user, api } = setup();
+      await user.click(await screen.findByRole('button', { name: 'Remove: Arrival' }));
+
+      expect(screen.queryByRole('heading', { name: 'Arrival' })).not.toBeInTheDocument();
+      expect(screen.getByText('Arrival removed from the list.')).toBeInTheDocument();
+      expect(screen.getByText('2 movies · 1 watched')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Remove: Spirited Away' })).toHaveFocus();
+      expect(deletes(api)).toHaveLength(0);
+
+      await act(() => vi.advanceTimersByTimeAsync(UNDO_MS));
+
+      expect(deletes(api)).toEqual([
+        { method: 'DELETE', path: '/watch-items/w-333', body: undefined },
+      ]);
+      expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'Arrival' })).not.toBeInTheDocument();
+    });
+
+    it('brings the movie back with Undo and never calls the server', async () => {
+      const { user, api } = setup();
+      await user.click(await screen.findByRole('button', { name: 'Remove: Arrival' }));
+      await user.click(screen.getByRole('button', { name: 'Undo' }));
+
+      expect(screen.getByRole('heading', { name: 'Arrival' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Remove: Arrival' })).toHaveFocus();
+      expect(screen.getByRole('status')).toHaveTextContent('Arrival is back in the list.');
+
+      await act(() => vi.advanceTimersByTimeAsync(UNDO_MS * 2));
+      expect(deletes(api)).toHaveLength(0);
+    });
+
+    it('pauses the countdown while the pointer is on the bar', async () => {
+      const { user, api } = setup();
+      await user.click(await screen.findByRole('button', { name: 'Remove: Arrival' }));
+      await user.hover(screen.getByRole('button', { name: 'Undo' }));
+
+      await act(() => vi.advanceTimersByTimeAsync(UNDO_MS * 2));
+      expect(deletes(api)).toHaveLength(0);
+
+      await user.unhover(screen.getByRole('button', { name: 'Undo' }));
+      await act(() => vi.advanceTimersByTimeAsync(UNDO_MS));
+      expect(deletes(api)).toHaveLength(1);
+    });
+
+    it('puts the movie back and explains when the server refuses', async () => {
+      const { user } = setup(['DELETE /watch-items/w-333']);
+      await user.click(await screen.findByRole('button', { name: 'Remove: Arrival' }));
+      await user.click(screen.getByRole('button', { name: 'Dismiss' }));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'We couldn’t remove Arrival. It’s back in the list.',
+      );
+      expect(await screen.findByRole('heading', { name: 'Arrival' })).toBeInTheDocument();
     });
   });
 });

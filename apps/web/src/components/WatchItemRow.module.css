@@ -1,6 +1,6 @@
 .row {
   display: grid;
-  grid-template-columns: 4rem minmax(0, 1fr) 10rem 9rem;
+  grid-template-columns: 4rem minmax(0, 1fr) 10rem 9rem 2.75rem;
   align-items: center;
   gap: var(--space-6);
   padding: var(--space-4) 0;
@@ -17,6 +17,11 @@
 
   .status {
     grid-column: 2;
+  }
+
+  .remove {
+    grid-column: 2;
+    justify-self: start;
   }
 }
 
@@ -191,4 +196,33 @@
   font-size: var(--text-sm);
   color: var(--color-muted);
   padding-left: calc(1.75rem + var(--space-2));
+}
+
+.remove {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 1.5px solid transparent;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-muted);
+  cursor: pointer;
+  transition:
+    color 140ms ease,
+    background-color 140ms ease,
+    border-color 140ms ease;
+}
+
+.remove:hover {
+  border-color: var(--color-ink);
+  background: var(--color-tomato);
+  color: var(--color-ink);
+}
+
+.remove:focus-visible {
+  outline: 3px solid var(--color-highlight);
+  outline-offset: 2px;
+  color: var(--color-ink);
 }

@@ -8,6 +8,7 @@ interface WatchItemRowProps {
   onToggleWatched: (watched: boolean) => void;
   onQuickView: () => void;
   onEditTags: () => void;
+  onRemove: () => void;
 }
 
 function EyeIcon() {
@@ -21,6 +22,21 @@ function EyeIcon() {
         strokeLinejoin="round"
       />
       <circle cx="12" cy="12" r="3" fill="currentColor" />
+    </svg>
+  );
+}
+
+function TrashIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+      <path
+        d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }
@@ -44,6 +60,7 @@ export function WatchItemRow({
   onToggleWatched,
   onQuickView,
   onEditTags,
+  onRemove,
 }: WatchItemRowProps) {
   const { movie } = item;
   const watched = item.status === 'watched';
@@ -119,6 +136,17 @@ export function WatchItemRow({
           </time>
         )}
       </div>
+
+      <button
+        type="button"
+        className={styles.remove}
+        aria-label={`Remove: ${movie.title}`}
+        title="Remove from list"
+        data-remove={item.id}
+        onClick={onRemove}
+      >
+        <TrashIcon />
+      </button>
     </article>
   );
 }
