@@ -71,6 +71,16 @@ describe('picks', () => {
     expect(short.json()).toMatchObject({ picks: [], unwatched: 1, fitting: 0 });
   });
 
+  it('can pick a single replacement that skips the movies on screen', async () => {
+    const night = (await add(1001)).json<{ id: string }>();
+    await add(1002);
+
+    const response = await pick(alex, { count: 1, exclude: [night.id] });
+    const body = response.json<{ picks: { item: { movie: { title: string } } }[] }>();
+    expect(body.picks.map((p) => p.item.movie.title)).toEqual(['Sunny Days']);
+    expect((await pick(alex, { count: 4 })).statusCode).toBe(400);
+  });
+
   it('validates the time limit and hides other circles', async () => {
     expect((await pick(alex, { maxRuntime: 45 })).statusCode).toBe(400);
     expect((await pick(outsider)).statusCode).toBe(404);

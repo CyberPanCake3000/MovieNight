@@ -9,6 +9,7 @@ export interface PickRequest {
   moods: string[];
   maxRuntime: 90 | 120 | null;
   exclude: string[];
+  count: number;
 }
 
 export async function pickForCircle(
@@ -21,7 +22,6 @@ export async function pickForCircle(
   const items = await listUnwatched(db, circleId);
   const result = pickMovies(items, {
     ...request,
-    count: PICK_COUNT,
     now: new Date(),
     random: Math.random,
   });

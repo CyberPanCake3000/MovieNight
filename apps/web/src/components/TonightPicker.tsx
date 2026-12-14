@@ -44,13 +44,13 @@ function EyeIcon() {
 function PickCard({
   pick,
   moodsChosen,
-  watched,
+  saving,
   onWatched,
   onQuickView,
 }: {
   pick: MoviePick;
   moodsChosen: boolean;
-  watched: boolean;
+  saving: boolean;
   onWatched: () => void;
   onQuickView: () => void;
 }) {
@@ -72,6 +72,7 @@ function PickCard({
         type="button"
         className={styles.poster}
         aria-label={`Quick view: ${movie.title}`}
+        data-pick={item.id}
         onClick={onQuickView}
       >
         {src ? <img src={src} alt="" /> : <span aria-hidden="true">{movie.title.charAt(0)}</span>}
@@ -99,15 +100,10 @@ function PickCard({
         </ul>
       </div>
       <div className={styles.cardActions}>
-        {watched ? (
-          <p className={styles.watchedNote}>
-            <span aria-hidden="true">✓</span> Marked as watched
-          </p>
-        ) : (
-          <Button className={styles.small} onClick={onWatched}>
-            We watched it<span className="visually-hidden">: {movie.title}</span>
-          </Button>
-        )}
+        <Button className={styles.small} disabled={saving} onClick={onWatched}>
+          {saving ? 'Saving…' : 'We watched it'}
+          <span className="visually-hidden">: {movie.title}</span>
+        </Button>
       </div>
     </article>
   );
@@ -319,7 +315,9 @@ function PickerForm({ circles }: { circles: Circle[] }) {
   const [result, setResult] = useState<PickResponse | null>(null);
   const [conjuring, setConjuring] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [watchedIds, setWatchedIds] = useState<string[]>([]);
+  const [savingId, setSavingId] = useState<string | null>(null);
+  const [notice, setNotice] = useState('');
+  const focusPoster = useRef<string | null>(null);
   const [quickViewId, setQuickViewId] = useState<number | null>(null);
   const resultsHeading = useRef<HTMLHeadingElement>(null);
   const focusResults = useRef(false);
@@ -336,12 +334,70 @@ function PickerForm({ circles }: { circles: Circle[] }) {
     }
   }, [result, conjuring]);
 
+  useEffect(() => {
+    const target = focusPoster.current;
+    if (!target) return;
+    focusPoster.current = null;
+    document.querySelector<HTMLElement>(`[data-pick="${target}"]`)?.focus();
+  });
+
+  const replaceWatched = async (watchedId: string) => {
+    if (!result) return;
+    const onScreen = result.picks.map((pick) => pick.item.id);
+    const others = onScreen.filter((id) => id !== watchedId);
+    const fetchOne = (exclude: string[]) =>
+      pickMovies.mutateAsync({ circleId, moods, maxRuntime: time, exclude, count: 1 });
+
+    let response = await fetchOne([...shown, watchedId]);
+    let next = response.picks.find((pick) => !onScreen.includes(pick.item.id));
+    if (!next) {
+      response = await fetchOne([...onScreen]);
+      next = response.picks.find((pick) => !onScreen.includes(pick.item.id));
+    }
+
+    const watchedTitle =
+      result.picks.find((pick) => pick.item.id === watchedId)?.item.movie.title ?? 'That movie';
+    setResult({
+      unwatched: response.unwatched,
+      fitting: response.fitting,
+      picks: result.picks.flatMap((pick) =>
+        pick.item.id !== watchedId ? [pick] : next ? [next] : [],
+      ),
+    });
+    if (next) {
+      setShown((current) => [...current, next.item.id]);
+      focusPoster.current = next.item.id;
+      setNotice(`${watchedTitle} marked as watched. New pick: ${next.item.movie.title}.`);
+    } else {
+      focusResults.current = others.length === 0;
+      setNotice(`${watchedTitle} marked as watched. No more movies fit right now.`);
+    }
+  };
+
+  const markWatched = (itemId: string) => {
+    setSavingId(itemId);
+    setWatched.mutate(
+      { itemId, watched: true },
+      {
+        onSuccess: () => {
+          void replaceWatched(itemId).finally(() => {
+            setSavingId(null);
+          });
+        },
+        onError: () => {
+          setSavingId(null);
+        },
+      },
+    );
+  };
+
   const resetResults = () => {
     setShown([]);
     setResult(null);
   };
 
   const run = async (options: { exclude: string[]; maxRuntime: TimeLimit }) => {
+    setNotice('');
     setConjuring(true);
     setFailed(false);
     try {
@@ -430,11 +486,12 @@ function PickerForm({ circles }: { circles: Circle[] }) {
       </form>
 
       <p className="visually-hidden" role="status">
-        {conjuring
-          ? 'Picking movies for tonight…'
-          : result && count > 0
-            ? `${String(count)} picks for tonight.`
-            : ''}
+        {notice ||
+          (conjuring
+            ? 'Picking movies for tonight…'
+            : result && count > 0
+              ? `${String(count)} picks for tonight.`
+              : '')}
       </p>
 
       {failed && (
@@ -472,16 +529,9 @@ function PickerForm({ circles }: { circles: Circle[] }) {
                         key={pick.item.id}
                         pick={pick}
                         moodsChosen={moods.length > 0}
-                        watched={watchedIds.includes(pick.item.id)}
+                        saving={savingId === pick.item.id}
                         onWatched={() => {
-                          setWatched.mutate(
-                            { itemId: pick.item.id, watched: true },
-                            {
-                              onSuccess: () => {
-                                setWatchedIds((current) => [...current, pick.item.id]);
-                              },
-                            },
-                          );
+                          markWatched(pick.item.id);
                         }}
                         onQuickView={() => {
                           setQuickViewId(pick.item.movie.tmdbId);

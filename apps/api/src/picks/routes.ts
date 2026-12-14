@@ -2,7 +2,7 @@ import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { currentUser, requireAuth } from '../auth/plugin.js';
 import type { Database } from '../db/index.js';
-import { pickForCircle } from './service.js';
+import { PICK_COUNT, pickForCircle } from './service.js';
 
 export const pickRoutes: FastifyPluginCallbackZod<{ db: Database }> = (app, { db }, done) => {
   app.addHook('onRequest', requireAuth);
@@ -19,6 +19,7 @@ export const pickRoutes: FastifyPluginCallbackZod<{ db: Database }> = (app, { db
             .nullable()
             .default(null),
           exclude: z.array(z.uuid()).max(300).default([]),
+          count: z.number().int().min(1).max(PICK_COUNT).default(PICK_COUNT),
         }),
       },
     },

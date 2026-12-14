@@ -256,10 +256,16 @@ export function installFakeApi(initial: Partial<FakeApi> = {}): FakeApi {
       }
       const picksMatch = /^\/circles\/([^/]+)\/picks$/.exec(route);
       if (method === 'POST' && picksMatch?.[1]) {
-        const { moods, maxRuntime, exclude } = body as {
+        const {
+          moods,
+          maxRuntime,
+          exclude,
+          count = 3,
+        } = body as {
           moods: string[];
           maxRuntime: number | null;
           exclude: string[];
+          count?: number;
         };
         const unwatched = (state.watchlists[picksMatch[1]] ?? []).filter(
           (item) => item.status === 'to_watch',
@@ -269,7 +275,7 @@ export function installFakeApi(initial: Partial<FakeApi> = {}): FakeApi {
         );
         const picks = fitting
           .filter((item) => !exclude.includes(item.id))
-          .slice(0, 3)
+          .slice(0, count)
           .map((item) => ({
             item,
             matchedTags: item.tags.filter((tag) => moods.includes(tag.slug)),

@@ -20,6 +20,7 @@ export interface PickRequest {
   moods: string[];
   maxRuntime: TimeLimit;
   exclude: string[];
+  count?: number;
 }
 
 export function usePickMovies() {

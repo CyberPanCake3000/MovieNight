@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { installFakeApi } from '../test/fakeApi';
+import { installFakeApi, watchlists } from '../test/fakeApi';
 import { renderApp } from '../test/renderApp';
 
 async function chooseSam(picker: HTMLElement) {
@@ -65,8 +65,48 @@ describe('Tonight picker on the main page', () => {
     expect(posts.at(-1)?.body).toMatchObject({ exclude: ['w-1', 'w-333'] });
   });
 
-  it('marks a pick as watched in the list', async () => {
-    const api = installFakeApi({ loggedIn: true });
+  it('swaps a watched pick for a new one', async () => {
+    const template = watchlists['c-sam']?.[0];
+    if (!template) throw new Error('fixture missing');
+    const extra = ['Paprika', 'Perfect Blue'].map((title, index) => ({
+      ...template,
+      id: `w-extra-${String(index)}`,
+      addedAt: `2026-11-0${String(index + 1)}T20:00:00.000Z`,
+      tags: [],
+      movie: { ...template.movie, tmdbId: 7000 + index, title },
+    }));
+    const api = installFakeApi({
+      loggedIn: true,
+      watchlists: structuredClone({
+        ...watchlists,
+        'c-sam': [...(watchlists['c-sam'] ?? []), ...extra],
+      }),
+    });
+    renderApp('/');
+    const picker = await openPicker();
+    await chooseSam(picker);
+    await userEvent.click(within(picker).getByRole('button', { name: 'Pick for me' }));
+    expect(await screen.findByRole('heading', { name: '3 picks for tonight' })).toBeInTheDocument();
+    expect(screen.getAllByRole('article')).toHaveLength(3);
+
+    await userEvent.click(screen.getByRole('button', { name: 'We watched it: Arrival' }));
+
+    expect(await screen.findByRole('article', { name: 'Perfect Blue' })).toBeInTheDocument();
+    expect(screen.queryByRole('article', { name: 'Arrival' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('article')).toHaveLength(3);
+    expect(screen.getByRole('button', { name: 'Quick view: Perfect Blue' })).toHaveFocus();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Arrival marked as watched. New pick: Perfect Blue.',
+    );
+    expect(api.requests).toContainEqual({
+      method: 'PATCH',
+      path: '/watch-items/w-333',
+      body: { status: 'watched' },
+    });
+  });
+
+  it('removes a watched pick when nothing else fits', async () => {
+    installFakeApi({ loggedIn: true });
     renderApp('/');
     const picker = await openPicker();
     await chooseSam(picker);
@@ -74,12 +114,13 @@ describe('Tonight picker on the main page', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'We watched it: Arrival' }));
 
-    expect(await screen.findByText('Marked as watched')).toBeInTheDocument();
-    expect(api.requests).toContainEqual({
-      method: 'PATCH',
-      path: '/watch-items/w-333',
-      body: { status: 'watched' },
-    });
+    expect(
+      await screen.findByRole('heading', { name: 'Your pick for tonight' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('article', { name: 'Arrival' })).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Arrival marked as watched. No more movies fit right now.',
+    );
   });
 
   it('offers to drop the time limit when nothing fits', async () => {
