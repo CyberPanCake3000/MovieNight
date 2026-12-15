@@ -6,6 +6,8 @@
 
 Built as a technical challenge for the Haufe Group team.
 
+**Live app:** https://llg2k6o4sa.execute-api.eu-north-1.amazonaws.com
+
 ## What it does
 
 - **Accounts.** Sign up with a name, an email and a password, and you start with your own private list. There is no email confirmation yet.
@@ -33,6 +35,7 @@ The app is designed for someone with poor eyesight using a laptop.
 | ------- | ------------------------------------------------------------------------------- |
 | API     | Node.js 22, TypeScript, Fastify 5, zod 4, Drizzle ORM, PostgreSQL 17            |
 | Web     | React 19, Vite, React Router, CSS Modules with design tokens                    |
+| AWS     | CDK in TypeScript: API Gateway, ECS Fargate, RDS, Secrets Manager               |
 | Testing | Vitest, Testing Library, API integration tests against a real Postgres          |
 | Tooling | npm workspaces, ESLint (strict type-checked + React Compiler rules), Prettier   |
 | CI      | GitHub Actions: checks, integration tests, migrations, seed, schema drift check |
@@ -51,9 +54,9 @@ npm run dev:web        # web app on http://localhost:5173
 
 Check the API: `curl localhost:4000/health` returns `{"status":"ok","database":"up"}`.
 
-**Demo data.** `npm run db:seed` creates five demo users with personal lists, three shared circles, watchlists and reviews. Demo login details are sent separately, not stored in the repository. Re-running the seed resets the data and signs everyone out.
+**Demo data.** `npm run db:seed` creates five demo users with personal lists, three shared circles, watchlists and reviews. The local users are `alex@movienight.test`, `sam@movienight.test` and others, and their password is in `apps/api/src/db/seed.ts`. The live app uses a different one, sent separately. Re-running the seed resets the data and signs everyone out.
 
-**Movie data.** With `TMDB_READ_TOKEN` set in `.env`, search uses the live TMDB API. Without it, the API falls back to a bundled catalog, so the app runs fully offline and in CI.
+**Movie data.** With `TMDB_READ_TOKEN` set in `.env`, search uses the live TMDB API. Without it, the API falls back to a bundled catalog, so the app runs fully offline and in CI. This product uses the TMDB API but is not endorsed or certified by TMDB.
 
 ## Quality checks
 
@@ -113,6 +116,7 @@ apps/
     components/  UI building blocks (Modal, TagPicker, PosterButton, ...)
     pages/       route-level screens
     test/        fake API for component tests
+infra/   CDK stack for AWS
 ```
 
 The browser talks only to our API (through the Vite proxy in development). The API owns all data access and the TMDB token. Each route validates input with zod, checks circle membership and calls a service function. Services return plain DTOs, never database rows.
