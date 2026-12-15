@@ -16,7 +16,7 @@ import {
   watchItemTags,
 } from './schema.js';
 
-export const DEMO_PASSWORD = 'movienight-demo';
+const LOCAL_DEMO_PASSWORD = 'movienight-demo';
 
 const demoUsers = [
   { key: 'alex', name: 'Alex', avatarColor: '#1d4ed8' },
@@ -135,8 +135,8 @@ function must<T>(value: T | undefined, what: string): T {
   return value;
 }
 
-async function seed(db: Database): Promise<void> {
-  const passwordHash = await hashPassword(DEMO_PASSWORD);
+async function seed(db: Database, demoPassword: string): Promise<void> {
+  const passwordHash = await hashPassword(demoPassword);
 
   await db.transaction(async (tx) => {
     await tx.execute(
@@ -243,15 +243,20 @@ async function seed(db: Database): Promise<void> {
 }
 
 const config = loadConfig();
-if (config.NODE_ENV === 'production') {
-  throw new Error('Refusing to seed demo data in production');
+const production = config.NODE_ENV === 'production';
+if (production && !config.DEMO_PASSWORD) {
+  throw new Error('Set DEMO_PASSWORD before seeding a production database');
 }
 
 const pool = createPool(config.DATABASE_URL, (error) => {
   console.error(error);
 });
 try {
-  await seed(createDb(pool));
+  const db = createDb(pool);
+  if (production && (await db.$count(users)) > 0) {
+    throw new Error('Refusing to seed: this production database already has users');
+  }
+  await seed(db, config.DEMO_PASSWORD ?? LOCAL_DEMO_PASSWORD);
   console.log('Demo data seeded');
 } finally {
   await pool.end();

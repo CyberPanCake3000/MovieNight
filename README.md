@@ -68,6 +68,38 @@ npm run test:integration   # API tests against a throwaway Postgres database (ne
 
 CI runs both on every push and pull request, then applies the migrations and seed to a fresh database and fails if the Drizzle schema and the committed migrations have drifted apart.
 
+## Deployment
+
+The whole AWS setup is code: one CDK stack in `infra/`, written in TypeScript.
+
+```
+Browser ── https ──> CloudFront ──┬── /*      ──> S3 (React build)
+                                  └── /api/*  ──> internal load balancer ──> ECS Fargate (API) ──> RDS Postgres
+```
+
+- **One address.** The site and the API share a domain, so the session cookie is first-party and there is no CORS.
+- **Private by default.** The load balancer and the database have no public address. CloudFront reaches the load balancer through a VPC origin, and the API connects to Postgres over verified TLS.
+- **Secrets stay in AWS.** Database credentials, the TMDB token and the demo password live in Secrets Manager.
+- **Safe releases.** Migrations run when the container starts, and ECS rolls back if the new version doesn't become healthy.
+- **Sized for a demo.** One small API container and one single-AZ database. There is no NAT gateway: the API container has a public IP for calls to TMDB, but only the load balancer can connect to it.
+
+First time in an AWS account (needs the AWS CLI and a running Docker):
+
+```bash
+aws login
+npm run build -w @movie-night/web
+npm run cdk -w @movie-night/infra -- bootstrap aws://<account-id>/eu-north-1
+```
+
+Then:
+
+```bash
+npm run deploy:diff      # preview what would change
+npm run deploy           # build the web app and deploy the stack
+npm run deploy:seed      # load demo data, only works on an empty database
+npm run deploy:destroy   # remove everything, including the data
+```
+
 ## Architecture
 
 ```

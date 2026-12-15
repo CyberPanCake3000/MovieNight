@@ -9,7 +9,7 @@
   },
   "workspaces": [
     "apps/*",
-    "packages/*"
+    "infra"
   ],
   "scripts": {
     "db:up": "docker compose up -d --wait db",
@@ -25,7 +25,11 @@
     "test": "npm run test --workspaces --if-present",
     "check": "npm run typecheck && npm run lint && npm run format:check && npm test",
     "test:integration": "npm run test:integration -w @movie-night/api",
-    "dev:web": "npm run dev -w @movie-night/web"
+    "dev:web": "npm run dev -w @movie-night/web",
+    "deploy:diff": "npm run build -w @movie-night/web && npm run cdk -w @movie-night/infra -- diff",
+    "deploy": "npm run build -w @movie-night/web && npm run cdk -w @movie-night/infra -- deploy",
+    "deploy:seed": "infra/scripts/seed-demo.sh",
+    "deploy:destroy": "npm run cdk -w @movie-night/infra -- destroy"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

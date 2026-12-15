@@ -9,6 +9,7 @@ import { TextField } from '../components/TextField';
 
 function loginErrorMessage(error: unknown): string {
   if (isApiError(error, 401)) return 'That email and password don’t match. Please try again.';
+  if (isApiError(error, 429)) return 'Too many attempts. Please wait a minute and try again.';
   if (isApiError(error, 400)) return 'Please check your email and password.';
   return 'Movie Night can’t reach the server right now. Please try again in a moment.';
 }

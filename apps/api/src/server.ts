@@ -12,6 +12,7 @@ const app = await buildApp({
   pool,
   movieProvider,
   secureCookies: config.NODE_ENV === 'production',
+  trustedProxyHops: config.TRUSTED_PROXY_HOPS,
 });
 app.log.info(`Movie search source: ${movieProvider.source}`);
 

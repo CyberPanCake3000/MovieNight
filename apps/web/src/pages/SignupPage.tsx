@@ -25,6 +25,7 @@ function passwordError(password: string): string | undefined {
 
 function signupErrorMessage(error: unknown): string {
   if (isApiError(error, 409)) return 'There is already an account with this email. Try logging in.';
+  if (isApiError(error, 429)) return 'Too many attempts. Please wait a minute and try again.';
   if (isApiError(error, 400)) return 'Please check your name, email and password.';
   return 'Movie Night can’t reach the server right now. Please try again in a moment.';
 }

@@ -40,13 +40,17 @@ export interface Harness {
   close: () => Promise<void>;
 }
 
-export async function createHarness(): Promise<Harness> {
+export async function createHarness(
+  options: { authAttemptsPerMinute?: number; trustedProxyHops?: number } = {},
+): Promise<Harness> {
   const pool = createPool(inject('databaseUrl'), () => undefined);
   const db = createDb(pool);
   const app = await buildApp({
     pool,
     movieProvider: new LocalCatalogProvider(testMovies),
     logger: false,
+    authAttemptsPerMinute: 1000,
+    ...options,
   });
   return {
     app,

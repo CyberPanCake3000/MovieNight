@@ -13,6 +13,7 @@ interface AuthRoutesOptions {
   db: Database;
   sessionTtlMs: number;
   secureCookies: boolean;
+  attemptsPerMinute: number;
 }
 
 const loginBody = z.object({
@@ -30,9 +31,11 @@ const timingDummyHash = hashPassword('timing-dummy');
 
 export const authRoutes: FastifyPluginCallbackZod<AuthRoutesOptions> = (
   app,
-  { db, sessionTtlMs, secureCookies },
+  { db, sessionTtlMs, secureCookies, attemptsPerMinute },
   done,
 ) => {
+  const config = { rateLimit: { max: attemptsPerMinute, timeWindow: '1 minute' } };
+
   const startSession = async (reply: FastifyReply, userId: string) => {
     const token = await createSession(db, userId, sessionTtlMs);
     reply.setCookie(SESSION_COOKIE, token, {
@@ -44,13 +47,13 @@ export const authRoutes: FastifyPluginCallbackZod<AuthRoutesOptions> = (
     });
   };
 
-  app.post('/auth/register', { schema: { body: registerBody } }, async (request, reply) => {
+  app.post('/auth/register', { config, schema: { body: registerBody } }, async (request, reply) => {
     const user = await registerUser(db, request.body);
     await startSession(reply, user.id);
     return reply.code(201).send(user);
   });
 
-  app.post('/auth/login', { schema: { body: loginBody } }, async (request, reply) => {
+  app.post('/auth/login', { config, schema: { body: loginBody } }, async (request, reply) => {
     const { email, password } = request.body;
 
     const [user] = await db
