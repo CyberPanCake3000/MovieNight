@@ -92,7 +92,6 @@
 .leaveRow {
   display: flex;
   justify-content: flex-end;
-  margin-top: var(--space-4);
   padding-top: var(--space-4);
   border-top: 1.5px dashed var(--color-ink);
 }

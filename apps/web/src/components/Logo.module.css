@@ -7,9 +7,7 @@
   color: var(--color-blue);
   -webkit-text-stroke: 3px var(--color-ink);
   paint-order: stroke fill;
-  text-shadow:
-    6px 6px 0 var(--color-ink),
-    9px 9px 0 var(--color-logo-shadow);
+  filter: drop-shadow(6px 6px 0 var(--color-ink)) drop-shadow(3px 3px 0 var(--color-logo-shadow));
 }
 
 .large {

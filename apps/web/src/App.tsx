@@ -9,6 +9,7 @@ import { LandingPage } from './pages/LandingPage';
 import { LoginPage } from './pages/LoginPage';
 import { MovieListPage } from './pages/MovieListPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { SignupPage } from './pages/SignupPage';
 
 function HomeOrLanding() {
   const { data: user, isPending, isError } = useCurrentUser();
@@ -20,6 +21,7 @@ export function App() {
   return (
     <Routes>
       <Route path="login" element={<LoginPage />} />
+      <Route path="signup" element={<SignupPage />} />
       <Route element={<AppLayout />}>
         <Route index element={<HomeOrLanding />} />
         <Route element={<RequireAuth />}>

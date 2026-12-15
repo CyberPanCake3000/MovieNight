@@ -42,3 +42,11 @@
 .home {
   text-decoration: none;
 }
+
+.panel {
+  width: 100%;
+}
+
+.title:focus {
+  outline: none;
+}

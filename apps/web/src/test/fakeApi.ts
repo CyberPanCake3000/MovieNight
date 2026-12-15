@@ -255,6 +255,14 @@ export function installFakeApi(initial: Partial<FakeApi> = {}): FakeApi {
         }
         return Promise.resolve(json(401, { error: 'invalid_credentials' }));
       }
+      if (method === 'POST' && path === '/auth/register') {
+        const { name, email } = body as { name: string; email: string };
+        if (email.toLowerCase() === alex.email) {
+          return Promise.resolve(json(409, { error: 'email_taken' }));
+        }
+        state.loggedIn = true;
+        return Promise.resolve(json(201, { ...alex, name, email }));
+      }
       const [route = '', queryString = ''] = path.split('?');
       const params = new URLSearchParams(queryString);
 

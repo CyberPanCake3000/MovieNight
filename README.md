@@ -12,6 +12,7 @@ Movies to watch end up scattered across sticky notes, a chat with a friend and a
 
 ## What it does
 
+- **Accounts.** Sign up with a name, an email and a password, and you start with your own private list. There is no email confirmation yet.
 - **Watchlists per circle.** A circle is a group you watch with: your partner, the office film club, old school friends. Everyone in a circle shares one list. There is also a private "Just me" list.
 - **Search and add.** Find a movie (TMDB metadata), tag it with a mood ("Cozy", "Mind-bending", or your own) and add it. Tags can be edited later.
 - **Pick for me.** On the main page, choose who is watching, the mood and how much time you have. You get three explained picks ("Matches Cozy", "In the list since 8 Nov, added by Sam"). Shuffle never repeats what you've already seen. Mark one as watched and a fresh pick takes its place.

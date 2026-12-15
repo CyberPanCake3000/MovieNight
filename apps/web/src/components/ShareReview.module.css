@@ -81,7 +81,7 @@
   outline: 3px solid var(--color-highlight);
   outline-offset: 1px;
   border-radius: var(--radius-sm);
-  box-shadow: 0 0 0 5px var(--color-ink);
+  box-shadow: 0 0 0 2px var(--color-ink);
 }
 
 .ratingWord {

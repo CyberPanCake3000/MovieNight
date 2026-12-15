@@ -1,4 +1,4 @@
-import { NavLink, Outlet, useNavigate } from 'react-router';
+import { NavLink, Outlet } from 'react-router';
 import { useCurrentUser, useLogout } from '../auth/hooks';
 import styles from './AppLayout.module.css';
 import { BackToTop } from './BackToTop';
@@ -11,7 +11,6 @@ const NAV_ITEMS = [
 ] as const;
 
 function UserMenu() {
-  const navigate = useNavigate();
   const { data: user } = useCurrentUser();
   const logoutMutation = useLogout();
 
@@ -32,10 +31,7 @@ function UserMenu() {
         className={styles.compactButton}
         disabled={logoutMutation.isPending}
         onClick={() => {
-          void logoutMutation
-            .mutateAsync()
-            .catch(() => undefined)
-            .finally(() => void navigate('/', { replace: true }));
+          logoutMutation.mutate();
         }}
       >
         Log out

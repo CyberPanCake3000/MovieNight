@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router';
 import { useCurrentUser } from './hooks';
 
@@ -16,8 +17,11 @@ export function SessionStatus({ isError }: { isError: boolean }) {
 export function RequireAuth() {
   const location = useLocation();
   const { data: user, isPending, isError } = useCurrentUser();
+  const [wasSignedIn, setWasSignedIn] = useState(false);
+  if (user && !wasSignedIn) setWasSignedIn(true);
 
   if (isPending || isError) return <SessionStatus isError={isError} />;
+  if (!user && wasSignedIn) return <Navigate to="/" replace />;
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   return <Outlet />;
 }

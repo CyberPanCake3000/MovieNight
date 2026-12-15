@@ -124,7 +124,7 @@ export function LandingPage() {
         <h2 id="closing-title" className={styles.sectionTitle}>
           Ready for movie night?
         </h2>
-        <p className={styles.sectionIntro}>Movie Night is invite-only for now.</p>
+        <p className={styles.sectionIntro}>Log in or create an account and start your list.</p>
         <ButtonLink to="/login">Log in</ButtonLink>
       </section>
 

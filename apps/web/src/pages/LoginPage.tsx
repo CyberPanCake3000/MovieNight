@@ -1,25 +1,11 @@
 import { useState, type SubmitEvent } from 'react';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router';
+import { Navigate, useLocation, useNavigate } from 'react-router';
 import { isApiError } from '../api/client';
+import { emailError, focusFirstError, readText } from '../auth/form';
 import { useCurrentUser, useLogin } from '../auth/hooks';
+import { AuthCard } from '../components/AuthCard';
 import { Button } from '../components/Button';
-import { Logo } from '../components/Logo';
 import { TextField } from '../components/TextField';
-import styles from './LoginPage.module.css';
-
-interface FieldErrors {
-  email?: string;
-  password?: string;
-}
-
-function validate(email: string, password: string): FieldErrors {
-  const errors: FieldErrors = {};
-  if (!email.trim()) errors.email = 'Enter your email.';
-  else if (!/^\S+@\S+\.\S+$/.test(email.trim()))
-    errors.email = 'Enter a valid email, like name@example.com.';
-  if (!password) errors.password = 'Enter your password.';
-  return errors;
-}
 
 function loginErrorMessage(error: unknown): string {
   if (isApiError(error, 401)) return 'That email and password don’t match. Please try again.';
@@ -33,7 +19,10 @@ export function LoginPage() {
   const from = (location.state as { from?: string } | null)?.from ?? '/';
   const { data: user } = useCurrentUser();
   const loginMutation = useLogin();
-  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [errors, setErrors] = useState<{
+    email?: string | undefined;
+    password?: string | undefined;
+  }>({});
 
   if (user) {
     return <Navigate to={from} replace />;
@@ -42,57 +31,49 @@ export function LoginPage() {
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const text = (name: string) => {
-      const value = form.get(name);
-      return typeof value === 'string' ? value : '';
-    };
-    const email = text('email');
-    const password = text('password');
+    const email = readText(form, 'email').trim();
+    const password = readText(form, 'password');
 
-    const errors = validate(email, password);
-    setFieldErrors(errors);
-    if (Object.keys(errors).length > 0) return;
+    const found = {
+      email: emailError(email),
+      password: password ? undefined : 'Enter your password.',
+    };
+    setErrors(found);
+    if (focusFirstError(event.currentTarget, found)) return;
 
     loginMutation.mutate(
-      { email: email.trim(), password },
+      { email, password },
       { onSuccess: () => void navigate(from, { replace: true }) },
     );
   }
 
   return (
-    <div className={styles.page}>
-      <Link to="/" className={styles.home} aria-label="Movie Night, back to the main page">
-        <Logo size="medium" />
-      </Link>
-      <main className={styles.card}>
-        <title>Log in · Movie Night</title>
-        <h1 className={styles.title}>Log in</h1>
-        <p className={styles.intro}>Your watchlists and circles are waiting.</p>
-        <form className={styles.form} onSubmit={handleSubmit} noValidate>
-          <TextField
-            label="Email"
-            name="email"
-            type="email"
-            autoComplete="username"
-            error={fieldErrors.email}
-          />
-          <TextField
-            label="Password"
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            error={fieldErrors.password}
-          />
-          {loginMutation.isError && (
-            <p role="alert" className={styles.alert}>
-              {loginErrorMessage(loginMutation.error)}
-            </p>
-          )}
-          <Button type="submit" disabled={loginMutation.isPending}>
-            {loginMutation.isPending ? 'Logging in…' : 'Log in'}
-          </Button>
-        </form>
-      </main>
-    </div>
+    <AuthCard
+      title="Log in"
+      intro="Your watchlists and circles are waiting."
+      error={loginMutation.isError ? loginErrorMessage(loginMutation.error) : null}
+      from={from}
+      onSubmit={handleSubmit}
+      action={
+        <Button type="submit" disabled={loginMutation.isPending}>
+          {loginMutation.isPending ? 'Logging in…' : 'Log in'}
+        </Button>
+      }
+    >
+      <TextField
+        label="Email"
+        name="email"
+        type="email"
+        autoComplete="username"
+        error={errors.email}
+      />
+      <TextField
+        label="Password"
+        name="password"
+        type="password"
+        autoComplete="current-password"
+        error={errors.password}
+      />
+    </AuthCard>
   );
 }

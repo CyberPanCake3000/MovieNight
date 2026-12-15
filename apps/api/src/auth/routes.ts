@@ -1,10 +1,12 @@
 import { sql } from 'drizzle-orm';
+import type { FastifyReply } from 'fastify';
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { Database } from '../db/index.js';
 import { users } from '../db/schema.js';
 import { hashPassword, verifyPassword } from './password.js';
 import { currentUser, requireAuth, SESSION_COOKIE } from './plugin.js';
+import { registerUser } from './register.js';
 import { createSession, deleteSession } from './sessions.js';
 
 interface AuthRoutesOptions {
@@ -18,6 +20,12 @@ const loginBody = z.object({
   password: z.string().min(1),
 });
 
+const registerBody = z.object({
+  name: z.string().trim().min(1).max(40),
+  email: z.string().trim().max(254).pipe(z.email()),
+  password: z.string().min(8).max(128),
+});
+
 const timingDummyHash = hashPassword('timing-dummy');
 
 export const authRoutes: FastifyPluginCallbackZod<AuthRoutesOptions> = (
@@ -25,6 +33,23 @@ export const authRoutes: FastifyPluginCallbackZod<AuthRoutesOptions> = (
   { db, sessionTtlMs, secureCookies },
   done,
 ) => {
+  const startSession = async (reply: FastifyReply, userId: string) => {
+    const token = await createSession(db, userId, sessionTtlMs);
+    reply.setCookie(SESSION_COOKIE, token, {
+      path: '/',
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: secureCookies,
+      maxAge: Math.floor(sessionTtlMs / 1000),
+    });
+  };
+
+  app.post('/auth/register', { schema: { body: registerBody } }, async (request, reply) => {
+    const user = await registerUser(db, request.body);
+    await startSession(reply, user.id);
+    return reply.code(201).send(user);
+  });
+
   app.post('/auth/login', { schema: { body: loginBody } }, async (request, reply) => {
     const { email, password } = request.body;
 
@@ -42,16 +67,8 @@ export const authRoutes: FastifyPluginCallbackZod<AuthRoutesOptions> = (
       return reply.code(401).send({ error: 'invalid_credentials' });
     }
 
-    const token = await createSession(db, user.id, sessionTtlMs);
-    return reply
-      .setCookie(SESSION_COOKIE, token, {
-        path: '/',
-        httpOnly: true,
-        sameSite: 'lax',
-        secure: secureCookies,
-        maxAge: Math.floor(sessionTtlMs / 1000),
-      })
-      .send({ id: user.id, email: user.email, name: user.name, avatarColor: user.avatarColor });
+    await startSession(reply, user.id);
+    return { id: user.id, email: user.email, name: user.name, avatarColor: user.avatarColor };
   });
 
   app.post('/auth/logout', async (request, reply) => {
