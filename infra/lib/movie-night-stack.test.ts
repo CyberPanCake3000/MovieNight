@@ -1,6 +1,3 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { App } from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
@@ -11,22 +8,16 @@ describe('MovieNightStack', () => {
   let template: Template;
 
   beforeAll(() => {
-    const webDistPath = mkdtempSync(join(tmpdir(), 'movie-night-web-'));
-    writeFileSync(join(webDistPath, 'index.html'), '<!doctype html>');
     const stack = new MovieNightStack(new App(), 'Test', {
       repoRoot: fileURLToPath(new URL('../..', import.meta.url)),
-      webDistPath,
     });
     template = Template.fromStack(stack);
   }, 60_000);
 
-  it('keeps the database and the load balancer off the internet', () => {
+  it('keeps the database and the API container closed to the internet', () => {
     template.hasResourceProperties('AWS::RDS::DBInstance', {
       PubliclyAccessible: false,
       StorageEncrypted: true,
-    });
-    template.hasResourceProperties('AWS::ElasticLoadBalancingV2::LoadBalancer', {
-      Scheme: 'internal',
     });
     const groups = template.findResources('AWS::EC2::SecurityGroup', {
       Properties: {
@@ -49,16 +40,10 @@ describe('MovieNightStack', () => {
     });
   });
 
-  it('never caches API responses', () => {
-    template.hasResourceProperties('AWS::CloudFront::Distribution', {
-      DistributionConfig: Match.objectLike({
-        CacheBehaviors: [
-          Match.objectLike({
-            PathPattern: '/api/*',
-            CachePolicyId: '4135ea2d-6df8-44a3-9df3-4b5a84be39ad',
-          }),
-        ],
-      }),
+  it('tells the API the real visitor address, whatever the visitor sends', () => {
+    template.hasResourceProperties('AWS::ApiGatewayV2::Integration', {
+      ConnectionType: 'VPC_LINK',
+      RequestParameters: { 'overwrite:header.x-client-ip': '$context.identity.sourceIp' },
     });
   });
 });

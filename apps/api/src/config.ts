@@ -13,7 +13,8 @@ const envSchema = z.object({
   DB_PASSWORD: z.string().optional(),
   TMDB_READ_TOKEN: z.string().optional(),
   DEMO_PASSWORD: z.string().optional(),
-  TRUSTED_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
+  CLIENT_IP_HEADER: z.string().toLowerCase().optional(),
+  WEB_ROOT: z.string().optional(),
 });
 
 type Env = z.infer<typeof envSchema>;
@@ -24,7 +25,8 @@ export interface Config {
   DATABASE_URL: string;
   TMDB_READ_TOKEN: string | undefined;
   DEMO_PASSWORD: string | undefined;
-  TRUSTED_PROXY_HOPS: number;
+  CLIENT_IP_HEADER: string | undefined;
+  WEB_ROOT: string | undefined;
 }
 
 function databaseUrl(env: Env): string {
@@ -47,13 +49,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (!parsed.success) {
     throw new Error(`Invalid environment configuration:\n${z.prettifyError(parsed.error)}`);
   }
-  const { NODE_ENV, PORT, TMDB_READ_TOKEN, DEMO_PASSWORD, TRUSTED_PROXY_HOPS } = parsed.data;
+  const { NODE_ENV, PORT, TMDB_READ_TOKEN, DEMO_PASSWORD, CLIENT_IP_HEADER, WEB_ROOT } =
+    parsed.data;
   return {
     NODE_ENV,
     PORT,
     DATABASE_URL: databaseUrl(parsed.data),
     TMDB_READ_TOKEN,
     DEMO_PASSWORD,
-    TRUSTED_PROXY_HOPS,
+    CLIENT_IP_HEADER,
+    WEB_ROOT,
   };
 }

@@ -8,9 +8,8 @@ const budgetEmail = process.env.BUDGET_EMAIL;
 
 const stack = new MovieNightStack(app, 'MovieNight', {
   env: { region: 'eu-north-1' },
-  description: 'Movie Night: CloudFront, S3, ECS Fargate and RDS Postgres',
+  description: 'Movie Night: API Gateway, ECS Fargate and RDS Postgres',
   repoRoot,
-  webDistPath: fileURLToPath(new URL('../../apps/web/dist', import.meta.url)),
   ...(budgetEmail ? { budgetEmail } : {}),
 });
 Tags.of(stack).add('project', 'movie-night');

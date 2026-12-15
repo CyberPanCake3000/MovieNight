@@ -1,39 +1,30 @@
-import { fileURLToPath } from 'node:url';
 import {
   CfnOutput,
   Duration,
   RemovalPolicy,
   Stack,
+  aws_apigatewayv2 as gateway,
+  aws_apigatewayv2_integrations as integrations,
   aws_budgets as budgets,
-  aws_cloudfront as cloudfront,
-  aws_cloudfront_origins as origins,
   aws_ec2 as ec2,
   aws_ecr_assets as ecrAssets,
   aws_ecs as ecs,
-  aws_elasticloadbalancingv2 as elb,
   aws_logs as logs,
   aws_rds as rds,
-  aws_s3 as s3,
-  aws_s3_deployment as s3deploy,
   aws_secretsmanager as secrets,
+  aws_servicediscovery as discovery,
   type StackProps,
 } from 'aws-cdk-lib';
 import type { Construct } from 'constructs';
 
 const API_PORT = 4000;
 const DB_NAME = 'movienight';
-const MONTHLY_BUDGET_USD = 60;
+const CLIENT_IP_HEADER = 'x-client-ip';
+const MONTHLY_BUDGET_USD = 40;
 
 interface MovieNightStackProps extends StackProps {
   repoRoot: string;
-  webDistPath: string;
   budgetEmail?: string;
-}
-
-function functionCode(name: string): cloudfront.FunctionCode {
-  return cloudfront.FunctionCode.fromFile({
-    filePath: fileURLToPath(new URL(`../functions/${name}.js`, import.meta.url)),
-  });
 }
 
 export class MovieNightStack extends Stack {
@@ -50,12 +41,12 @@ export class MovieNightStack extends Stack {
     });
 
     const database = this.createDatabase(vpc);
-    const { service, loadBalancer } = this.createApi(vpc, database, props.repoRoot);
+    const service = this.createService(vpc, database, props.repoRoot);
     database.connections.allowDefaultPortFrom(service, 'API to Postgres');
-    const distribution = this.createWebsite(loadBalancer, props.webDistPath);
+    const api = this.createGateway(vpc, service);
     if (props.budgetEmail) this.createBudget(props.budgetEmail);
 
-    new CfnOutput(this, 'SiteUrl', { value: `https://${distribution.distributionDomainName}` });
+    new CfnOutput(this, 'SiteUrl', { value: api.apiEndpoint });
   }
 
   private createDatabase(vpc: ec2.Vpc): rds.DatabaseInstance {
@@ -76,7 +67,11 @@ export class MovieNightStack extends Stack {
     });
   }
 
-  private createApi(vpc: ec2.Vpc, database: rds.DatabaseInstance, repoRoot: string) {
+  private createService(
+    vpc: ec2.Vpc,
+    database: rds.DatabaseInstance,
+    repoRoot: string,
+  ): ecs.FargateService {
     if (!database.secret) throw new Error('database credentials are missing');
 
     const appSecret = new secrets.Secret(this, 'AppSecret', {
@@ -90,7 +85,10 @@ export class MovieNightStack extends Stack {
       removalPolicy: RemovalPolicy.DESTROY,
     });
 
-    const cluster = new ecs.Cluster(this, 'Cluster', { vpc });
+    const cluster = new ecs.Cluster(this, 'Cluster', {
+      vpc,
+      defaultCloudMapNamespace: { name: 'movie-night.internal' },
+    });
     const task = new ecs.FargateTaskDefinition(this, 'ApiTask', {
       cpu: 256,
       memoryLimitMiB: 512,
@@ -103,7 +101,7 @@ export class MovieNightStack extends Stack {
       image: ecs.ContainerImage.fromAsset(repoRoot, {
         file: 'apps/api/Dockerfile',
         platform: ecrAssets.Platform.LINUX_ARM64,
-        exclude: ['infra/lib', 'infra/bin', 'infra/functions', 'apps/web/src', 'README.md'],
+        exclude: ['infra/lib', 'infra/bin', 'infra/scripts', 'README.md'],
       }),
       portMappings: [{ containerPort: API_PORT }],
       environment: {
@@ -111,13 +109,21 @@ export class MovieNightStack extends Stack {
         DB_HOST: database.dbInstanceEndpointAddress,
         DB_PORT: database.dbInstanceEndpointPort,
         DB_NAME,
-        TRUSTED_PROXY_HOPS: '2',
+        CLIENT_IP_HEADER,
       },
       secrets: {
         DB_USER: ecs.Secret.fromSecretsManager(database.secret, 'username'),
         DB_PASSWORD: ecs.Secret.fromSecretsManager(database.secret, 'password'),
         TMDB_READ_TOKEN: ecs.Secret.fromSecretsManager(appSecret, 'TMDB_READ_TOKEN'),
         DEMO_PASSWORD: ecs.Secret.fromSecretsManager(appSecret, 'DEMO_PASSWORD'),
+      },
+      healthCheck: {
+        command: [
+          'CMD-SHELL',
+          `wget -q -O /dev/null http://127.0.0.1:${API_PORT}/api/health || exit 1`,
+        ],
+        interval: Duration.seconds(15),
+        startPeriod: Duration.minutes(2),
       },
       logging: ecs.LogDrivers.awsLogs({
         streamPrefix: 'api',
@@ -137,25 +143,11 @@ export class MovieNightStack extends Stack {
       circuitBreaker: { rollback: true },
       assignPublicIp: true,
       vpcSubnets: { subnetType: ec2.SubnetType.PUBLIC },
-      healthCheckGracePeriod: Duration.minutes(2),
-    });
-
-    const loadBalancer = new elb.ApplicationLoadBalancer(this, 'LoadBalancer', {
-      vpc,
-      internetFacing: false,
-      vpcSubnets: { subnetType: ec2.SubnetType.PRIVATE_ISOLATED },
-    });
-    const listener = loadBalancer.addListener('Http', { port: 80, open: false });
-    listener.connections.allowDefaultPortFrom(
-      ec2.Peer.ipv4(vpc.vpcCidrBlock),
-      'CloudFront VPC origin',
-    );
-    listener.addTargets('Api', {
-      port: API_PORT,
-      protocol: elb.ApplicationProtocol.HTTP,
-      targets: [service],
-      deregistrationDelay: Duration.seconds(15),
-      healthCheck: { path: '/health', interval: Duration.seconds(15), healthyThresholdCount: 2 },
+      cloudMapOptions: {
+        name: 'api',
+        containerPort: API_PORT,
+        dnsRecordType: discovery.DnsRecordType.SRV,
+      },
     });
 
     new CfnOutput(this, 'ClusterName', { value: cluster.clusterName });
@@ -169,77 +161,45 @@ export class MovieNightStack extends Stack {
     });
     new CfnOutput(this, 'AppSecretName', { value: appSecret.secretName });
 
-    return { service, loadBalancer };
+    return service;
   }
 
-  private createWebsite(
-    loadBalancer: elb.ApplicationLoadBalancer,
-    webDistPath: string,
-  ): cloudfront.Distribution {
-    const bucket = new s3.Bucket(this, 'WebBucket', {
-      blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
-      enforceSSL: true,
-      removalPolicy: RemovalPolicy.DESTROY,
-      autoDeleteObjects: true,
-    });
+  private createGateway(vpc: ec2.Vpc, service: ecs.FargateService): gateway.HttpApi {
+    if (!service.cloudMapService) throw new Error('the API service is not discoverable');
 
-    const distribution = new cloudfront.Distribution(this, 'Website', {
-      comment: 'Movie Night',
-      defaultRootObject: 'index.html',
-      priceClass: cloudfront.PriceClass.PRICE_CLASS_100,
-      defaultBehavior: {
-        origin: origins.S3BucketOrigin.withOriginAccessControl(bucket),
-        viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
-        responseHeadersPolicy: cloudfront.ResponseHeadersPolicy.SECURITY_HEADERS,
-        functionAssociations: [
-          {
-            eventType: cloudfront.FunctionEventType.VIEWER_REQUEST,
-            function: new cloudfront.Function(this, 'SinglePageApp', {
-              code: functionCode('single-page-app'),
-              runtime: cloudfront.FunctionRuntime.JS_2_0,
-            }),
-          },
-        ],
-      },
-      additionalBehaviors: {
-        '/api/*': {
-          origin: origins.VpcOrigin.withApplicationLoadBalancer(loadBalancer, {
-            protocolPolicy: cloudfront.OriginProtocolPolicy.HTTP_ONLY,
+    const linkGroup = new ec2.SecurityGroup(this, 'GatewayLinkGroup', {
+      vpc,
+      description: 'API Gateway to the API container',
+      allowAllOutbound: false,
+    });
+    service.connections.allowFrom(linkGroup, ec2.Port.tcp(API_PORT), 'API Gateway');
+
+    const api = new gateway.HttpApi(this, 'Gateway', {
+      description: 'Movie Night',
+      createDefaultStage: false,
+      defaultIntegration: new integrations.HttpServiceDiscoveryIntegration(
+        'Api',
+        service.cloudMapService,
+        {
+          vpcLink: new gateway.VpcLink(this, 'GatewayLink', {
+            vpc,
+            subnets: { subnetType: ec2.SubnetType.PRIVATE_ISOLATED },
+            securityGroups: [linkGroup],
           }),
-          viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.HTTPS_ONLY,
-          allowedMethods: cloudfront.AllowedMethods.ALLOW_ALL,
-          cachePolicy: cloudfront.CachePolicy.CACHING_DISABLED,
-          originRequestPolicy: cloudfront.OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
-          functionAssociations: [
-            {
-              eventType: cloudfront.FunctionEventType.VIEWER_REQUEST,
-              function: new cloudfront.Function(this, 'StripApiPrefix', {
-                code: functionCode('strip-api-prefix'),
-                runtime: cloudfront.FunctionRuntime.JS_2_0,
-              }),
-            },
-          ],
+          parameterMapping: new gateway.ParameterMapping().overwriteHeader(
+            CLIENT_IP_HEADER,
+            gateway.MappingValue.contextVariable('identity.sourceIp'),
+          ),
         },
-      },
+      ),
+    });
+    api.addStage('DefaultStage', {
+      stageName: '$default',
+      autoDeploy: true,
+      throttle: { rateLimit: 50, burstLimit: 100 },
     });
 
-    const assets = new s3deploy.BucketDeployment(this, 'WebAssets', {
-      sources: [s3deploy.Source.asset(webDistPath, { exclude: ['index.html'] })],
-      destinationBucket: bucket,
-      prune: false,
-      cacheControl: [s3deploy.CacheControl.fromString('public, max-age=31536000, immutable')],
-    });
-    const page = new s3deploy.BucketDeployment(this, 'WebPage', {
-      sources: [s3deploy.Source.asset(webDistPath, { exclude: ['*', '!index.html'] })],
-      destinationBucket: bucket,
-      prune: false,
-      cacheControl: [s3deploy.CacheControl.fromString('no-cache')],
-      distribution,
-      distributionPaths: ['/index.html'],
-    });
-    page.node.addDependency(assets);
-
-    return distribution;
+    return api;
   }
 
   private createBudget(email: string): void {

@@ -41,7 +41,7 @@ export interface Harness {
 }
 
 export async function createHarness(
-  options: { authAttemptsPerMinute?: number; trustedProxyHops?: number } = {},
+  options: { authAttemptsPerMinute?: number; clientIpHeader?: string; webRoot?: string } = {},
 ): Promise<Harness> {
   const pool = createPool(inject('databaseUrl'), () => undefined);
   const db = createDb(pool);

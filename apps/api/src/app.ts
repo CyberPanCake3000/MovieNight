@@ -16,6 +16,7 @@ import { publicRoutes } from './public/routes.js';
 import type { MovieProvider } from './movies/types.js';
 import { healthRoutes } from './routes/health.js';
 import { watchlistRoutes } from './watchlist/routes.js';
+import { API_PREFIX, registerWebsite } from './website.js';
 
 interface BuildAppOptions {
   pool: pg.Pool;
@@ -23,8 +24,9 @@ interface BuildAppOptions {
   logger?: boolean;
   sessionTtlMs?: number;
   secureCookies?: boolean;
-  trustedProxyHops?: number;
+  clientIpHeader?: string | undefined;
   authAttemptsPerMinute?: number;
+  webRoot?: string | undefined;
 }
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
@@ -35,40 +37,49 @@ export async function buildApp({
   logger = true,
   sessionTtlMs = SEVEN_DAYS_MS,
   secureCookies = false,
-  trustedProxyHops = 0,
+  clientIpHeader,
   authAttemptsPerMinute = 10,
+  webRoot,
 }: BuildAppOptions): Promise<FastifyInstance> {
-  const app = Fastify({
-    logger,
-    trustProxy: (_address, hop) => hop < trustedProxyHops,
-  });
+  const app = Fastify({ logger });
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
   registerErrorHandler(app);
 
   const db = createDb(pool);
 
-  await app.register(cookie);
-  await app.register(rateLimit, {
-    global: false,
-    errorResponseBuilder: () => new HttpError(429, 'too_many_attempts'),
-  });
-  registerAuth(app, db);
+  if (webRoot) await registerWebsite(app, webRoot);
 
-  await app.register(healthRoutes, { pool });
-  await app.register(authRoutes, {
-    db,
-    sessionTtlMs,
-    secureCookies,
-    attemptsPerMinute: authAttemptsPerMinute,
-  });
-  await app.register(publicRoutes, { db });
-  await app.register(circleRoutes, { db });
-  await app.register(movieRoutes, { db, provider: movieProvider });
-  await app.register(watchlistRoutes, { db, provider: movieProvider });
-  await app.register(pickRoutes, { db });
-  await app.register(feedRoutes, { db });
-  await app.register(reviewRoutes, { db });
+  await app.register(
+    async (api) => {
+      await api.register(cookie);
+      await api.register(rateLimit, {
+        global: false,
+        keyGenerator: (request) => {
+          const forwarded = clientIpHeader ? request.headers[clientIpHeader] : undefined;
+          return typeof forwarded === 'string' ? forwarded : request.ip;
+        },
+        errorResponseBuilder: () => new HttpError(429, 'too_many_attempts'),
+      });
+      registerAuth(api, db);
+
+      await api.register(healthRoutes, { pool });
+      await api.register(authRoutes, {
+        db,
+        sessionTtlMs,
+        secureCookies,
+        attemptsPerMinute: authAttemptsPerMinute,
+      });
+      await api.register(publicRoutes, { db });
+      await api.register(circleRoutes, { db });
+      await api.register(movieRoutes, { db, provider: movieProvider });
+      await api.register(watchlistRoutes, { db, provider: movieProvider });
+      await api.register(pickRoutes, { db });
+      await api.register(feedRoutes, { db });
+      await api.register(reviewRoutes, { db });
+    },
+    { prefix: webRoot ? API_PREFIX : '' },
+  );
 
   return app;
 }

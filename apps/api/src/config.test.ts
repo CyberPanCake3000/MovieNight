@@ -3,7 +3,7 @@ import { loadConfig } from './config.js';
 
 describe('loadConfig', () => {
   it('works with no settings on a developer machine', () => {
-    expect(loadConfig({})).toMatchObject({ PORT: 4000, TRUSTED_PROXY_HOPS: 0 });
+    expect(loadConfig({})).toMatchObject({ PORT: 4000 });
     expect(loadConfig({}).DATABASE_URL).toContain('localhost');
   });
 
