@@ -6,10 +6,6 @@
 
 Built as a technical challenge for the Haufe Group team.
 
-## The problem
-
-Movies to watch end up scattered across sticky notes, a chat with a friend and a dozen browser tabs. Every movie night starts with forty minutes of scrolling. A movie you loved is hard to recommend to the right group of people. And the app has to be comfortable on a laptop for someone who doesn't see very well.
-
 ## What it does
 
 - **Accounts.** Sign up with a name, an email and a password, and you start with your own private list. There is no email confirmation yet.
@@ -18,7 +14,7 @@ Movies to watch end up scattered across sticky notes, a chat with a friend and a
 - **Pick for me.** On the main page, choose who is watching, the mood and how much time you have. You get three explained picks ("Matches Cozy", "In the list since 8 Nov, added by Sam"). Shuffle never repeats what you've already seen. Mark one as watched and a fresh pick takes its place.
 - **Rate and share.** After watching, give a movie 1 to 5 stars, add a few words and share it with any of your circles.
 - **A feed that's actually yours.** The main page shows what's fresh in your lists and what friends shared with your circles.
-- **Circles.** Create a circle, invite a friend by email, leave a circle. Ownership moves on when the owner leaves, and an empty circle is removed.
+- **Circles.** Create a circle, invite a friend by email (only registered users can be added), leave a circle. Ownership moves on when the owner leaves, and an empty circle is removed.
 
 ## Accessibility first
 
