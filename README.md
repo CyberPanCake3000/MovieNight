@@ -80,7 +80,7 @@ Browser ── https ──> API Gateway ── private link ──> ECS Fargate
 - **Closed by default.** The database has no public address, and only API Gateway can open a connection to the container. The API connects to Postgres over verified TLS.
 - **Secrets stay in AWS.** Database credentials, the TMDB token and the demo password live in Secrets Manager.
 - **Safe releases.** Migrations run when the container starts, and ECS rolls back if the new version doesn't become healthy.
-- **Sized for a demo.** One small container and one single-AZ database, with no load balancer, CDN or NAT gateway. 
+- **Sized for a demo.** One small container and one single-AZ database, with no load balancer, CDN or NAT gateway.
 
 First time in an AWS account (needs the AWS CLI and a running Docker):
 
@@ -94,7 +94,7 @@ Then:
 ```bash
 npm run deploy:diff      # preview what would change
 npm run deploy           # build the image and deploy the stack
-npm run deploy:seed      # load demo data, only works on an empty database
+npm run deploy:seed      # add demo users and movies, once; keeps existing accounts
 npm run deploy:destroy   # remove everything, including the data
 ```
 

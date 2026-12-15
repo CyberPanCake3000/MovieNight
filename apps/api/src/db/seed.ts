@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm';
+import { inArray, sql } from 'drizzle-orm';
 import { hashPassword } from '../auth/password.js';
 import { loadConfig } from '../config.js';
 import { localCatalog } from '../movies/catalog.js';
@@ -130,24 +130,28 @@ const demoReviews: {
   { user: 'alex', tmdbId: 105, rating: 4 },
 ];
 
+const demoEmail = (key: UserKey) => `${key}@movienight.test`;
+
 function must<T>(value: T | undefined, what: string): T {
   if (value === undefined) throw new Error(`Seed data is inconsistent: missing ${what}`);
   return value;
 }
 
-async function seed(db: Database, demoPassword: string): Promise<void> {
+async function clearDatabase(db: Database): Promise<void> {
+  await db.execute(
+    sql`TRUNCATE sessions, recommendations, reviews, watch_item_tags, watch_items, tags, circle_members, circles, movies, users RESTART IDENTITY CASCADE`,
+  );
+}
+
+async function addDemoData(db: Database, demoPassword: string): Promise<void> {
   const passwordHash = await hashPassword(demoPassword);
 
   await db.transaction(async (tx) => {
-    await tx.execute(
-      sql`TRUNCATE sessions, recommendations, reviews, watch_item_tags, watch_items, tags, circle_members, circles, movies, users RESTART IDENTITY CASCADE`,
-    );
-
     const insertedUsers = await tx
       .insert(users)
       .values(
         demoUsers.map(({ key, name, avatarColor }) => ({
-          email: `${key}@movienight.test`,
+          email: demoEmail(key),
           passwordHash,
           name,
           avatarColor,
@@ -187,12 +191,14 @@ async function seed(db: Database, demoPassword: string): Promise<void> {
     const insertedMovies = await tx
       .insert(movies)
       .values([...localCatalog])
+      .onConflictDoUpdate({ target: movies.tmdbId, set: { tmdbId: sql`excluded.tmdb_id` } })
       .returning();
     const movieId = new Map(insertedMovies.map((m) => [m.tmdbId, m.id]));
 
     const insertedTags = await tx
       .insert(tags)
       .values(DEFAULT_TAG_LABELS.map((label) => ({ label, slug: toTagSlug(label) })))
+      .onConflictDoUpdate({ target: [tags.circleId, tags.slug], set: { slug: sql`excluded.slug` } })
       .returning();
     const tagId = new Map(insertedTags.map((t) => [t.slug, t.id]));
 
@@ -253,10 +259,15 @@ const pool = createPool(config.DATABASE_URL, (error) => {
 });
 try {
   const db = createDb(pool);
-  if (production && (await db.$count(users)) > 0) {
-    throw new Error('Refusing to seed: this production database already has users');
+  if (production) {
+    const emails = demoUsers.map(({ key }) => demoEmail(key));
+    if ((await db.$count(users, inArray(users.email, emails))) > 0) {
+      throw new Error('Refusing to seed: the demo users already exist');
+    }
+  } else {
+    await clearDatabase(db);
   }
-  await seed(db, config.DEMO_PASSWORD ?? LOCAL_DEMO_PASSWORD);
+  await addDemoData(db, config.DEMO_PASSWORD ?? LOCAL_DEMO_PASSWORD);
   console.log('Demo data seeded');
 } finally {
   await pool.end();
